@@ -152,9 +152,9 @@
         var startRadius = coneR * (0.07 + 0.13 * rng());
         var droop = (0.27 + 0.34 * (1 - lt)) * (0.72 + 0.34 * rng());
         var fan = (rng() - 0.5) * 0.28;
-        // Lower, wider boughs carry more needle points so the green mass stays
-        // dense against the now bright snowfield behind it.
-        var pointCount = Math.round((11 + Math.floor(rng() * 4)) * (1 + 0.32 * (1 - lt)));
+        // The opaque tiered foliage mesh carries the main silhouette; these
+        // brighter particles are only a fine needle fringe around its edge.
+        var pointCount = 10 + Math.floor(rng() * 4);
 
         for (var k = 0; k < pointCount; k++) {
           var u = Math.pow((k + 0.5) / pointCount, 0.9);
@@ -174,20 +174,22 @@
             clamp(col[1] * branchTint + (rng() - 0.5) * 7, 0, 255),
             clamp(col[2] * branchTint + (rng() - 0.5) * 6, 0, 255),
           ];
-          add(
-            Math.cos(angle) * rr,
-            yy,
-            Math.sin(angle) * rr,
-            col,
-            0.056 + u * 0.037 + rng() * 0.027,
-            rng() * TAU,
-            0
-          );
+          if (u > 0.66) {
+            add(
+              Math.cos(angle) * rr,
+              yy,
+              Math.sin(angle) * rr,
+              col,
+              0.052 + u * 0.033 + rng() * 0.024,
+              rng() * TAU,
+              0
+            );
+          }
         }
 
         // A feathery fan at the outer end of every bough. These brighter
         // clusters give the silhouette its scalloped pine-branch edge.
-        var fanCount = 5 + Math.floor(rng() * 3);
+        var fanCount = 4 + Math.floor(rng() * 2);
         for (var fn = 0; fn < fanCount; fn++) {
           var fU = 0.77 + rng() * 0.25;
           var fR = startRadius + (endRadius - startRadius) * fU;
@@ -211,9 +213,9 @@
         }
 
         // Forked twig on some branches gives the silhouette an organic edge.
-        if (rng() < 0.45) {
+        if (rng() < 0.32) {
           var dir = rng() < 0.5 ? -1 : 1;
-          var forkU = 0.33 + 0.35 * rng();
+          var forkU = 0.45 + 0.27 * rng();
           var forkTheta = theta + fan * forkU + dir * (0.22 + 0.18 * rng());
           var forkStartR = startRadius + (endRadius - startRadius) * forkU;
           var forkEndR = forkStartR + (endRadius - forkStartR) * (0.55 + 0.28 * rng());
@@ -606,6 +608,157 @@
   }
 
   // ---------------------------------------------------------------------------
+  // Solid tiered evergreen foliage
+  // ---------------------------------------------------------------------------
+
+  var LIGHT_Y_START = 0.62;
+  var LIGHT_Y_SPAN = TREE_TOP_Y - TREE_BASE_Y - 1.12;
+  var FOLIAGE_SCALE = 0.82;
+
+  // The spiral lights illuminate nearby foliage too. This cheap analytic
+  // proximity field lets every bough shade itself from the same helix that
+  // places the visible bulbs.
+  function lightProximityAt(x, y, z) {
+    var r = Math.hypot(x, z);
+    if (r < 0.001) return 0;
+    var theta = Math.atan2(z, x);
+    var t = clamp((y - LIGHT_Y_START) / LIGHT_Y_SPAN, 0, 1);
+    var lightR = radiusAt(y) + 0.085;
+    var best = 0;
+    for (var s = 0; s < 3; s++) {
+      var la = s * (TAU / 3) + t * TAU * 2.92 + 0.36;
+      var da = Math.atan2(Math.sin(theta - la), Math.cos(theta - la));
+      var dr = r - lightR;
+      var dth = r * da;
+      var prox = Math.exp(-(dr * dr + dth * dth) / 0.58);
+      if (prox > best) best = prox;
+    }
+    return best * clamp(lightR / 1.15, 0.35, 1.0);
+  }
+
+  // Instead of drawing the tree out of thousands of green dots, build an
+  // opaque stylised pine: 24 overlapping, scalloped bough tiers with jagged
+  // tips and notched inner edges. Snow, needles, baubles and light halos all
+  // sit outside this solid silhouette, so it reads as a tree first and a
+  // particle effect second.
+  function buildFoliage() {
+    var rng = mulberry32(0x5eedf011);
+    var vertices = [];
+    var TIER_COUNT = 30;
+    var yStart = 0.68;
+    var yEnd = 9.48;
+    var spacing = (yEnd - yStart) / (TIER_COUNT - 1);
+    var deep = [7, 42, 19];
+    var mid = [20, 94, 36];
+    var light = [53, 145, 55];
+    var tip = [92, 186, 72];
+
+    function pushVertex(x, y, z, color, tint, warmBoost) {
+      var r = Math.hypot(x, z) || 0.0001;
+      var nx = (x / r) * 0.84;
+      var ny = 0.54;
+      var nz = (z / r) * 0.84;
+      var nl = Math.hypot(nx, ny, nz) || 1;
+      var shade = tint === undefined ? 1 : tint;
+      vertices.push(
+        x,
+        y,
+        z,
+        nx / nl,
+        ny / nl,
+        nz / nl,
+        clamp((color[0] * shade) / 255, 0, 1),
+        clamp((color[1] * shade) / 255, 0, 1),
+        clamp((color[2] * shade) / 255, 0, 1),
+        clamp(lightProximityAt(x, y, z) + (warmBoost || 0), 0, 1)
+      );
+    }
+
+    function addTri(a, b, c) {
+      pushVertex(a[0], a[1], a[2], a[3], a[4], a[5]);
+      pushVertex(b[0], b[1], b[2], b[3], b[4], b[5]);
+      pushVertex(c[0], c[1], c[2], c[3], c[4], c[5]);
+    }
+
+    for (var i = 0; i < TIER_COUNT; i++) {
+      var tt = i / (TIER_COUNT - 1);
+      var bottomY = yStart + tt * (yEnd - yStart);
+      var topY = Math.min(9.93, bottomY + spacing * 1.72 + 0.04);
+      var lobes = Math.max(9, Math.round(10 + 9 * (1 - tt)));
+      var offset = i * 2.03 + 0.3 * Math.sin(i * 1.7);
+      var tierTint = 0.9 + 0.19 * rng();
+      var bottom = [];
+      var top = [];
+
+      for (var k = 0; k < 2 * lobes; k++) {
+        var angle = offset + (k * Math.PI) / lobes;
+        var isTip = k % 2 === 0;
+        var rise = isTip ? (rng() - 0.5) * 0.045 : spacing * (0.58 + 0.16 * rng());
+        var by = bottomY + rise;
+        var br = isTip
+          ? radiusAt(bottomY) * FOLIAGE_SCALE * (0.985 + 0.06 * rng())
+          : radiusAt(by) * FOLIAGE_SCALE * (0.76 + 0.035 * rng());
+        var bx = Math.cos(angle) * br;
+        var bz = Math.sin(angle) * br;
+        var tipMix = isTip
+          ? clamp(0.26 + 0.27 * (1 - tt) + rng() * 0.2, 0, 1)
+          : clamp(0.14 + rng() * 0.17, 0, 1);
+        var bcol = mixColor(mid, light, tipMix);
+        if (isTip) bcol = mixColor(bcol, tip, rng() * 0.12);
+        bottom.push([
+          bx,
+          by,
+          bz,
+          bcol,
+          isTip ? tierTint * (1.0 + rng() * 0.05) : tierTint * (0.95 + rng() * 0.04),
+          0,
+        ]);
+
+        var topR = radiusAt(topY) * FOLIAGE_SCALE * (0.6 + 0.06 * rng());
+        var topColor = mixColor(deep, mid, clamp(0.22 + 0.28 * rng() + 0.12 * (1 - tt), 0, 1));
+        top.push([
+          Math.cos(angle) * topR,
+          topY + 0.006 * Math.sin(k * 1.9 + i),
+          Math.sin(angle) * topR,
+          topColor,
+          tierTint * (0.9 + rng() * 0.1),
+          0,
+        ]);
+      }
+
+      for (var q = 0; q < 2 * lobes; q++) {
+        var next = (q + 1) % (2 * lobes);
+        addTri(top[q], bottom[q], bottom[next]);
+        addTri(top[q], bottom[next], top[next]);
+      }
+    }
+
+    // Small cap closes the tip under the snow and star.
+    var capBaseY = 9.56;
+    var capR = Math.max(0.065, radiusAt(capBaseY) * FOLIAGE_SCALE * 0.42);
+    var capSegments = 12;
+    var apex = [0, TREE_TOP_Y - 0.02, 0, deep, 1.02, 0];
+    for (var c = 0; c < capSegments; c++) {
+      var a0 = (c / capSegments) * TAU;
+      var a1 = ((c + 1) / capSegments) * TAU;
+      var capColor = mixColor(deep, mid, 0.22 + 0.22 * rng());
+      addTri(
+        apex,
+        [Math.cos(a0) * capR, capBaseY, Math.sin(a0) * capR, capColor, 0.96, 0],
+        [Math.cos(a1) * capR, capBaseY, Math.sin(a1) * capR, capColor, 0.96, 0]
+      );
+    }
+
+    return {
+      data: new Float32Array(vertices),
+      vertexCount: vertices.length / 10,
+      triangleCount: vertices.length / 30,
+      tiers: TIER_COUNT,
+      scale: FOLIAGE_SCALE,
+    };
+  }
+
+  // ---------------------------------------------------------------------------
   // Shaders
   // ---------------------------------------------------------------------------
 
@@ -695,6 +848,52 @@
     "    outColor = vec4(shade * mask, mask);",
     "    return;",
     "  }",
+    "  outColor = vec4(col, 1.0);",
+    "}",
+  ].join("\n");
+
+  var FOLIAGE_VERTEX_SHADER = [
+    "#version 300 es",
+    "precision highp float;",
+    "layout(location=0) in vec3 aPos;",
+    "layout(location=1) in vec3 aNormal;",
+    "layout(location=2) in vec3 aColor;",
+    "layout(location=3) in float aWarm;",
+    "uniform mat4 uViewProj;",
+    "out vec3 vColor;",
+    "out vec3 vNormal;",
+    "out float vWarm;",
+    "out vec3 vWorld;",
+    "void main() {",
+    "  vColor = aColor;",
+    "  vNormal = aNormal;",
+    "  vWarm = aWarm;",
+    "  vWorld = aPos;",
+    "  gl_Position = uViewProj * vec4(aPos, 1.0);",
+    "}",
+  ].join("\n");
+
+  var FOLIAGE_FRAGMENT_SHADER = [
+    "#version 300 es",
+    "precision highp float;",
+    "in vec3 vColor;",
+    "in vec3 vNormal;",
+    "in float vWarm;",
+    "in vec3 vWorld;",
+    "uniform vec3 uKeyDir;",
+    "uniform float uTime;",
+    "out vec4 outColor;",
+    "void main() {",
+    "  vec3 N = normalize(vNormal);",
+    "  vec3 L = normalize(uKeyDir);",
+    "  float ndl = max(dot(N, L), 0.0);",
+    "  float sky = 0.30 + 0.26 * max(N.y, 0.0);",
+    "  vec3 col = vColor * (sky + 0.82 * ndl * (0.83 + 0.17 * max(N.y, 0.0)));",
+    "  // A cool edge rim keeps the scalloped tiers readable when orbiting.",
+    "  col += vColor * vec3(0.08, 0.14, 0.10) * pow(max(1.0 - abs(N.y), 0.0), 1.6);",
+    "  // Warm spill from the spiral light ribbon crossing these boughs.",
+    "  float pulse = 0.84 + 0.16 * sin(uTime * 1.6 + vWorld.y * 4.2 + vWorld.x * 1.8);",
+    "  col += vec3(1.0, 0.46, 0.1) * vWarm * 0.78 * pulse;",
     "  outColor = vec4(col, 1.0);",
     "}",
   ].join("\n");
@@ -835,16 +1034,20 @@
     this.viewProj = null;
     this.geometry = buildGeometry();
     this.terrain = buildTerrain();
+    this.foliage = buildFoliage();
     this.keyLightDir = [-0.5, 0.68, 0.53];
     this.contextLost = false;
     this.program = null;
+    this.foliageProgram = null;
     this.terrainProgram = null;
     this.needleVao = null;
     this.ornamentVao = null;
     this.glowVao = null;
     this.snowVao = null;
     this.terrainVao = null;
+    this.foliageVao = null;
     this.uniforms = {};
+    this.foliageUniforms = {};
     this.terrainUniforms = {};
 
     this._initGL();
@@ -906,6 +1109,7 @@
         return;
       }
       this.program = createProgram(gl, VERTEX_SHADER, FRAGMENT_SHADER);
+      this.foliageProgram = createProgram(gl, FOLIAGE_VERTEX_SHADER, FOLIAGE_FRAGMENT_SHADER);
       this.terrainProgram = createProgram(gl, TERRAIN_VERTEX_SHADER, TERRAIN_FRAGMENT_SHADER);
       var needleBuffers = this._createPointVao(gl, this.geometry.needleData);
       var ornamentBuffers = this._createPointVao(gl, this.geometry.ornamentData);
@@ -938,10 +1142,33 @@
       this.terrainVbo = tvbo;
       this.terrainIbo = tibo;
 
+      var fvao = gl.createVertexArray();
+      gl.bindVertexArray(fvao);
+      var fvbo = gl.createBuffer();
+      gl.bindBuffer(gl.ARRAY_BUFFER, fvbo);
+      gl.bufferData(gl.ARRAY_BUFFER, this.foliage.data, gl.STATIC_DRAW);
+      var foliageStride = 10 * 4;
+      gl.enableVertexAttribArray(0);
+      gl.vertexAttribPointer(0, 3, gl.FLOAT, false, foliageStride, 0);
+      gl.enableVertexAttribArray(1);
+      gl.vertexAttribPointer(1, 3, gl.FLOAT, false, foliageStride, 3 * 4);
+      gl.enableVertexAttribArray(2);
+      gl.vertexAttribPointer(2, 3, gl.FLOAT, false, foliageStride, 6 * 4);
+      gl.enableVertexAttribArray(3);
+      gl.vertexAttribPointer(3, 1, gl.FLOAT, false, foliageStride, 9 * 4);
+      gl.bindVertexArray(null);
+      this.foliageVao = fvao;
+      this.foliageVbo = fvbo;
+
       // Point-cloud uniforms
       this.uniforms.viewProj = gl.getUniformLocation(this.program, "uViewProj");
       this.uniforms.sizeScale = gl.getUniformLocation(this.program, "uSizeScale");
       this.uniforms.time = gl.getUniformLocation(this.program, "uTime");
+
+      // Foliage mesh uniforms
+      this.foliageUniforms.viewProj = gl.getUniformLocation(this.foliageProgram, "uViewProj");
+      this.foliageUniforms.keyLightDir = gl.getUniformLocation(this.foliageProgram, "uKeyDir");
+      this.foliageUniforms.time = gl.getUniformLocation(this.foliageProgram, "uTime");
 
       // Terrain uniforms
       this.terrainUniforms.viewProj = gl.getUniformLocation(this.terrainProgram, "uViewProj");
@@ -1076,28 +1303,42 @@
     gl.depthMask(true);
     gl.drawElements(gl.TRIANGLES, this.terrain.triangleCount * 3, gl.UNSIGNED_SHORT, 0);
 
-    // 2. Snow pillows on the tree: real opaque-ish blobs with depth writes, so
-    //    they visually bury the needles and lights behind them.
+    // 2. Solid tiered evergreen foliage. Opaque geometry gives the tree a
+    //    real pine silhouette and catches the warm light ribbon on its boughs.
+    gl.useProgram(this.foliageProgram);
+    gl.bindVertexArray(this.foliageVao);
+    gl.uniformMatrix4fv(this.foliageUniforms.viewProj, false, this.viewProj);
+    gl.uniform3fv(this.foliageUniforms.keyLightDir, this.keyLightDir);
+    gl.uniform1f(this.foliageUniforms.time, time);
+    gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+    gl.depthMask(true);
+    gl.drawArrays(gl.TRIANGLES, 0, this.foliage.vertexCount);
+
+    // 3. Point passes use the shared tree shader.
     gl.useProgram(this.program);
     gl.uniformMatrix4fv(this.uniforms.viewProj, false, this.viewProj);
     gl.uniform1f(this.uniforms.sizeScale, this.dpr * (this.h * 0.5) / this.tanHalf);
     gl.uniform1f(this.uniforms.time, time);
     gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+    // 3a. Only the outer needle fringe remains as particles; it softens the
+    //     solid mesh edge without rebuilding the whole canopy from dots.
+    gl.depthMask(false);
+    gl.bindVertexArray(this.needleVao);
+    gl.drawArrays(gl.POINTS, 0, this.geometry.needleCount);
+
+    // 4. Snow pillows sit on top of needles and write depth, so lights and
+    //    baubles behind a snow clump are properly buried.
     gl.depthMask(true);
     gl.bindVertexArray(this.snowVao);
     gl.drawArrays(gl.POINTS, 0, this.geometry.snowCount);
 
-    // 3. Green needles and glossy baubles use real alpha coverage, so they
-    //    paint rich colour over the bright snow instead of adding pale light.
+    // 5. Glossy baubles in front of the snow.
     gl.depthMask(false);
-    gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
-    gl.bindVertexArray(this.needleVao);
-    gl.drawArrays(gl.POINTS, 0, this.geometry.needleCount);
     gl.bindVertexArray(this.ornamentVao);
     gl.drawArrays(gl.POINTS, 0, this.geometry.ornamentCount);
 
-    // 4. Bulbs, frost sparkles and ground glints are additive light. Depth is
-    //    still tested against the snow and ground, but never written.
+    // 6. Bulbs, frost sparkles and ground glints are additive light. Depth is
+    //    still tested against foliage, snow and ground, but never written.
     gl.blendFuncSeparate(gl.ONE, gl.ONE, gl.ZERO, gl.ONE);
     gl.bindVertexArray(this.glowVao);
     gl.drawArrays(gl.POINTS, 0, this.geometry.glowCount);
@@ -1228,6 +1469,12 @@
         vertices: this.terrain.vertexCount,
         triangles: this.terrain.triangleCount,
         maxRadius: this.terrain.maxRadius,
+      },
+      foliage: {
+        vertices: this.foliage.vertexCount,
+        triangles: this.foliage.triangleCount,
+        tiers: this.foliage.tiers,
+        scale: this.foliage.scale,
       },
       width: this.w,
       height: this.h,

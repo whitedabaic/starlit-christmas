@@ -108,18 +108,17 @@ async function runDesktop() {
     await page.goto(`${ORIGIN}/`, { waitUntil: "load" });
     await waitForChristmas(page, 16);
 
-    await step("desktop: WebGL2 使用硬件 GPU，树体、积雪与立体雪地数据完整", async () => {
+    await step("desktop: WebGL2 使用硬件 GPU，松枝网格、积雪与立体雪地数据完整", async () => {
       const s = await state(page);
       assert.equal(s.webgl.ok, true, s.webgl.reason);
-      assert.equal(s.webgl.pointCount > 14000, true, `points=${s.webgl.pointCount}`);
+      assert.equal(s.webgl.pointCount > 8000, true, `points=${s.webgl.pointCount}`);
       assert.equal(s.webgl.counts.ornaments, 60);
       assert.equal(s.webgl.counts.lights > 400, true);
       assert.equal(s.webgl.counts.snowcaps >= 800, true, `snowcaps=${s.webgl.counts.snowcaps}`);
-      assert.equal(
-        s.webgl.counts.snowcaps < s.webgl.counts.needles * 0.1,
-        true,
-        `snow=${s.webgl.counts.snowcaps}, needles=${s.webgl.counts.needles}`
-      );
+      assert.equal(s.webgl.counts.needles < 10000, true, `needles=${s.webgl.counts.needles}`);
+      assert.equal(s.webgl.foliage.tiers, 30);
+      assert.equal(s.webgl.foliage.vertices > 4500, true, `foliage vertices=${s.webgl.foliage.vertices}`);
+      assert.equal(s.webgl.foliage.triangles >= 1500, true, `foliage triangles=${s.webgl.foliage.triangles}`);
       assert.equal(s.webgl.terrain.triangles >= 13000, true, `triangles=${s.webgl.terrain.triangles}`);
       assert.equal(s.webgl.terrain.maxRadius, 470);
       assert.equal(/swiftshader|llvmpipe|software/i.test(s.webgl.renderer), false, s.webgl.renderer);
@@ -128,6 +127,7 @@ async function runDesktop() {
         renderer: s.webgl.renderer,
         points: s.webgl.pointCount,
         counts: s.webgl.counts,
+        foliage: s.webgl.foliage,
         terrain: s.webgl.terrain,
       };
     });
