@@ -1,0 +1,14 @@
+{
+  "name": "starlit-christmas",
+  "version": "1.0.0",
+  "private": true,
+  "description": "星愿之夜 · 可环顾的圣诞节互动贺卡",
+  "type": "module",
+  "scripts": {
+    "test": "node tests/smoke.mjs",
+    "preview": "node tests/capture-previews.mjs"
+  },
+  "devDependencies": {
+    "playwright-core": "^1.55.0"
+  }
+}

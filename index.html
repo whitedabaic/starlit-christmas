@@ -1,0 +1,286 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#061923">
+  <meta name="description" content="星愿之夜：先收下一张会放烟花的圣诞贺卡，再滑动屏幕，360° 环顾雪夜里发光的圣诞树。">
+  <title>星愿之夜 · 圣诞快乐</title>
+  <link rel="icon" href="./favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body class="card-open">
+  <main id="app" class="card-open" aria-label="星愿之夜 · 圣诞节互动贺卡">
+    <canvas id="backdrop" class="layer" aria-hidden="true"></canvas>
+
+    <div id="world" role="region" tabindex="0" aria-label="圣诞树互动区" aria-describedby="interactionHelp">
+      <canvas id="tree" role="img" aria-label="一棵缀满彩球、暖色灯串和积雪的发光圣诞树"></canvas>
+      <canvas id="overlay" aria-hidden="true"></canvas>
+    </div>
+
+    <div id="greetingShade" aria-hidden="true"></div>
+    <canvas id="fireworks" class="layer" aria-hidden="true"></canvas>
+    <canvas id="snow" class="layer" aria-hidden="true"></canvas>
+    <div class="vignette" aria-hidden="true"></div>
+    <p id="webglFallback" class="webgl-fallback" role="status" hidden>
+      当前浏览器没有开启 3D 绘图，圣诞树暂时无法显示。雪景、烟花和贺卡仍可正常使用；换用新版 Edge、Chrome 或 Safari 打开即可看到圣诞树。
+    </p>
+
+    <header class="site-header scene-ui">
+      <div class="brand" aria-label="星愿之夜 · NOËL 2026">
+        <svg class="brand-star" viewBox="0 0 36 36" aria-hidden="true">
+          <path d="M18 1.8c1.3 8.7 4.3 12.1 15.6 16.2C22.3 22.1 19.3 25.5 18 34.2 16.7 25.5 13.7 22.1 2.4 18 13.7 13.9 16.7 10.5 18 1.8Z"/>
+          <circle cx="18" cy="18" r="2.1"/>
+        </svg>
+        <div>
+          <p class="brand-kicker">NOËL · 2026</p>
+          <p class="brand-title">星愿之夜</p>
+        </div>
+      </div>
+
+      <nav class="controls" aria-label="场景控制">
+        <button class="control-btn" id="cardBtn" type="button" title="重新打开贺卡" aria-label="重新打开贺卡">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <rect x="4" y="3" width="16" height="18" rx="2"/>
+            <path d="M8 8h8M8 12h8M8 16h4"/>
+          </svg>
+          <span>贺卡</span>
+        </button>
+        <button class="control-btn" id="musicBtn" type="button" title="开启八音盒音乐" aria-label="开启八音盒音乐" aria-pressed="false">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M9 17V6l10-2v11"/>
+            <circle cx="6.5" cy="17" r="2.5"/>
+            <circle cx="16.5" cy="15" r="2.5"/>
+          </svg>
+          <span>音乐</span>
+        </button>
+        <button class="control-btn" id="fireworkBtn" type="button" title="在夜空中放一组烟花" aria-label="在夜空中放一组烟花">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M12 2.5v4M12 17.5v4M2.5 12h4M17.5 12h4M5.3 5.3l2.8 2.8M15.9 15.9l2.8 2.8M18.7 5.3l-2.8 2.8M8.1 15.9l-2.8 2.8"/>
+            <circle cx="12" cy="12" r="2.2"/>
+          </svg>
+          <span>烟花</span>
+        </button>
+      </nav>
+    </header>
+
+    <section class="scene-greeting scene-ui" aria-label="圣诞祝词">
+      <p class="scene-kicker"><span>TO</span> · <span data-name>xxx</span></p>
+      <p class="scene-wish">愿所有美好<br><span>如约而至</span></p>
+      <p class="scene-sub">MERRY CHRISTMAS · 2026</p>
+    </section>
+
+    <p class="side-note scene-ui" aria-hidden="true">今夜有雪 · 宜许愿</p>
+
+    <section class="orbit-hud scene-ui" aria-label="环顾圣诞树">
+      <div class="hud-main">
+        <button class="orbit-step" id="orbitLeft" type="button" aria-label="向左转，查看圣诞树左侧" title="向左转">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m14.5 5.5-6.5 6.5 6.5 6.5"/></svg>
+        </button>
+
+        <div class="compass" aria-hidden="true">
+          <span class="compass-label label-front is-active">前</span>
+          <span class="compass-label label-right">右</span>
+          <span class="compass-label label-back">后</span>
+          <span class="compass-label label-left">左</span>
+          <svg class="compass-ring" viewBox="0 0 80 80">
+            <circle cx="40" cy="40" r="32" fill="none" stroke="currentColor" stroke-opacity=".42" stroke-width="4.5" stroke-dasharray="1 7.4"/>
+            <circle cx="40" cy="40" r="22" fill="none" stroke="currentColor" stroke-opacity=".2" stroke-width=".8"/>
+            <g id="compassNeedle">
+              <path d="M40 13 45 40 40 35.5 35 40Z" fill="currentColor"/>
+              <path d="M40 67 36.5 40 40 44.5 43.5 40Z" fill="currentColor" opacity=".3"/>
+            </g>
+            <circle cx="40" cy="40" r="2.6" fill="#f8dfaa" stroke="#0a2228" stroke-width="1"/>
+          </svg>
+        </div>
+
+        <div class="view-readout" aria-live="polite" aria-atomic="true">
+          <span class="view-kicker">CURRENT VIEW</span>
+          <strong id="directionLabel">正面</strong>
+          <span id="directionEnglish">FRONT VIEW</span>
+        </div>
+
+        <button class="orbit-step" id="orbitRight" type="button" aria-label="向右转，查看圣诞树右侧" title="向右转">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9.5 5.5 6.5 6.5-6.5 6.5"/></svg>
+        </button>
+      </div>
+      <p class="hud-hint">
+        <span class="hint-fine">拖动 / 滚轮环顾 · 轻点夜空放烟花</span>
+        <span class="hint-coarse">左右滑动看树 · 轻点夜空放烟花</span>
+      </p>
+    </section>
+
+    <div id="liveRegion" class="sr-only" aria-live="polite" aria-atomic="true"></div>
+    <p id="interactionHelp" class="sr-only">
+      贺卡关闭后，在屏幕内左右拖动或横向滑动可以 360 度环顾圣诞树；滚动鼠标滚轮、使用左右方向键或下方的左右按钮也能切换方向。
+      上下拖动可以改变观看高度。轻点夜空或按空格键可以放烟花，按 M 键开关八音盒音乐。
+    </p>
+
+    <div id="greetingLayer" class="greeting-layer" role="dialog" aria-modal="true" aria-labelledby="greetingTitle" aria-describedby="greetingWish">
+      <div class="card-wrap">
+        <article class="greeting-card" id="greetingCard" aria-label="圣诞贺卡">
+          <div class="card-paper">
+          <svg class="card-etched" viewBox="0 0 400 540" preserveAspectRatio="none" aria-hidden="true">
+            <defs>
+              <pattern id="xmas-dots" width="74" height="74" patternUnits="userSpaceOnUse">
+                <g fill="none" stroke="#9c7743" stroke-opacity=".26" stroke-width=".65" stroke-linecap="round">
+                  <path d="M13 17v6M10 20h6M13 18l-1.8-1.8M13 18l1.8-1.8M13 22l-1.8 1.8M13 22l1.8 1.8"/>
+                  <path d="M55 49l4 4M59 49l-4 4"/>
+                </g>
+                <g fill="#a22b35" fill-opacity=".2">
+                  <circle cx="49" cy="12" r="1.1"/>
+                  <circle cx="57" cy="16" r=".7"/>
+                  <circle cx="9" cy="55" r=".9"/>
+                </g>
+                <circle cx="30" cy="44" r=".8" fill="#aa844a" fill-opacity=".4"/>
+              </pattern>
+            </defs>
+            <rect x="21" y="21" width="358" height="498" fill="url(#xmas-dots)"/>
+            <rect x="13" y="13" width="374" height="514" fill="none" stroke="#a67c42" stroke-opacity=".58" stroke-width=".85"/>
+            <rect x="20" y="20" width="360" height="500" fill="none" stroke="#a67c42" stroke-opacity=".34" stroke-width=".55"/>
+            <g fill="none" stroke="#a67c42" stroke-opacity=".68" stroke-width=".85" stroke-linecap="round">
+              <path d="M20 47C20 32 32 20 47 20M20 58C20 37 37 20 58 20"/>
+              <path d="M353 20C368 20 380 32 380 47M342 20C363 20 380 37 380 58"/>
+              <path d="M20 493C20 508 32 520 47 520M20 482C20 503 37 520 58 520"/>
+              <path d="M353 520C368 520 380 508 380 493M342 520C363 520 380 503 380 482"/>
+            </g>
+            <g fill="#a67c42" fill-opacity=".56">
+              <circle cx="32" cy="26" r="1.15"/><circle cx="368" cy="26" r="1.15"/>
+              <circle cx="32" cy="514" r="1.15"/><circle cx="368" cy="514" r="1.15"/>
+            </g>
+          </svg>
+
+          <header class="card-topline">
+            <span class="card-topline-rule" aria-hidden="true"></span>
+            <span>25 · DECEMBER · 2026</span>
+            <span class="card-topline-rule" aria-hidden="true"></span>
+          </header>
+
+          <svg class="card-emblem" viewBox="0 0 360 140" aria-hidden="true">
+            <defs>
+              <linearGradient id="xmas-gold" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0" stop-color="#f2d89e"/>
+                <stop offset=".46" stop-color="#bd8a42"/>
+                <stop offset="1" stop-color="#dcb46d"/>
+              </linearGradient>
+              <linearGradient id="xmas-leaf-grad" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0" stop-color="#3c6b57"/>
+                <stop offset="1" stop-color="#173e34"/>
+              </linearGradient>
+              <filter id="xmas-star-glow" x="-80%" y="-80%" width="260%" height="260%">
+                <feGaussianBlur stdDeviation="2.6" result="blur"/>
+                <feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge>
+              </filter>
+              <g id="xmas-leaf">
+                <path d="M-11 0C-6-5.6 5-6 11 0 5 5.6-6 5.6-11 0Z" fill="url(#xmas-leaf-grad)" stroke="#c5a36b" stroke-width=".45"/>
+                <path d="M-9 0Q0-.8 9 0" fill="none" stroke="#d9bf8b" stroke-width=".5" opacity=".65"/>
+              </g>
+              <g id="xmas-left-branch">
+                <path d="M176 72C144 63 111 68 81 81 57 91 35 101 14 120" fill="none" stroke="url(#xmas-gold)" stroke-width="1.45" stroke-linecap="round"/>
+                <path d="M170 82C139 90 101 104 60 124" fill="none" stroke="#9e814d" stroke-width=".9" stroke-linecap="round" opacity=".72"/>
+                <use href="#xmas-leaf" transform="translate(147 66) rotate(-36) scale(.86)"/>
+                <use href="#xmas-leaf" transform="translate(126 68) rotate(22) scale(.74)"/>
+                <use href="#xmas-leaf" transform="translate(104 75) rotate(-30) scale(.9)"/>
+                <use href="#xmas-leaf" transform="translate(82 83) rotate(25) scale(.82)"/>
+                <use href="#xmas-leaf" transform="translate(61 92) rotate(-25) scale(.86)"/>
+                <use href="#xmas-leaf" transform="translate(42 101) rotate(26) scale(.78)"/>
+                <use href="#xmas-leaf" transform="translate(25 111) rotate(-14) scale(.68)"/>
+                <use href="#xmas-leaf" transform="translate(151 88) rotate(16) scale(.64)"/>
+                <use href="#xmas-leaf" transform="translate(126 96) rotate(38) scale(.65)"/>
+                <use href="#xmas-leaf" transform="translate(101 104) rotate(18) scale(.68)"/>
+                <use href="#xmas-leaf" transform="translate(78 113) rotate(34) scale(.62)"/>
+                <g fill="#aa2e38">
+                  <circle cx="164" cy="87" r="4.1"/>
+                  <circle cx="174" cy="94" r="3.1"/>
+                  <circle cx="155" cy="97" r="2.8"/>
+                </g>
+                <g fill="#eb9b91" opacity=".7">
+                  <circle cx="162.7" cy="85.7" r="1.05"/>
+                  <circle cx="173" cy="93" r=".8"/>
+                  <circle cx="154" cy="96" r=".7"/>
+                </g>
+              </g>
+              <g id="xmas-sparkle">
+                <path d="M0-6C.8-1.5 1.5-.8 6 0 1.5.8.8 1.5 0 6-.8 1.5-1.5.8-6 0-1.5-.8-.8-1.5 0-6Z" fill="currentColor"/>
+              </g>
+            </defs>
+
+            <circle cx="180" cy="29" r="42" fill="#e5bd7966" opacity=".33"/>
+            <g color="#bd9353" opacity=".8">
+              <use href="#xmas-sparkle" transform="translate(132 39) scale(.72)"/>
+              <use href="#xmas-sparkle" transform="translate(228 34) scale(.9)"/>
+              <use href="#xmas-sparkle" transform="translate(247 55) scale(.48)"/>
+              <use href="#xmas-sparkle" transform="translate(113 57) scale(.46)"/>
+            </g>
+            <g stroke="#c39b5e" stroke-width=".8" stroke-linecap="round" opacity=".7">
+              <path d="M180 2v4M180 54v4M155 29h-4M209 29h4"/>
+            </g>
+            <use href="#xmas-left-branch"/>
+            <use href="#xmas-left-branch" transform="translate(360 0) scale(-1 1)"/>
+            <g filter="url(#xmas-star-glow)">
+              <path d="M180 8 185.3 21.7 200 22.5 188.6 31.8 192.3 46 180 38 167.7 46 171.4 31.8 160 22.5 174.7 21.7Z" fill="url(#xmas-gold)" stroke="#f5dda7" stroke-width=".8" stroke-linejoin="round"/>
+            </g>
+            <path d="M180 18 182 23 186 23.3 183 26 184 30.5 180 27.8 176 30.5 177 26 174 23.3 178 23Z" fill="#fff4cc" opacity=".7"/>
+            <path d="M164 57C170 64 190 64 196 57" fill="none" stroke="#bd9353" stroke-width="1.1" stroke-linecap="round" opacity=".75"/>
+            <circle cx="180" cy="64" r="2" fill="#a52d37"/>
+          </svg>
+
+          <div class="card-name-area">
+            <div class="name-display" id="nameDisplay">
+              <p class="card-to">TO · 致亲爱的</p>
+              <div class="name-line">
+                <span id="cardName" class="card-name name-len-s">xxx</span>
+                <button class="name-edit" id="nameEditBtn" type="button" aria-label="修改收件人名字">换名字</button>
+              </div>
+            </div>
+            <form class="name-form" id="nameForm" hidden>
+              <label class="sr-only" for="nameInput">收件人名字</label>
+              <input id="nameInput" name="name" type="text" maxlength="12" autocomplete="off" spellcheck="false" placeholder="写下名字">
+              <button type="submit">写上</button>
+              <button type="button" id="nameCancel">取消</button>
+            </form>
+          </div>
+
+          <h1 class="card-title" id="greetingTitle"><span class="sr-only">祝 <span data-name>xxx</span> </span>圣诞快乐</h1>
+
+          <div class="card-divider" aria-hidden="true">
+            <span></span>
+            <svg viewBox="0 0 20 20"><path d="M10 1.5c.9 5.1 2.3 6.6 7.5 8.5-5.2 1.9-6.6 3.4-7.5 8.5-.9-5.1-2.3-6.6-7.5-8.5C7.7 8.1 9.1 6.6 10 1.5Z"/></svg>
+            <span></span>
+          </div>
+          <p class="card-english">MERRY CHRISTMAS</p>
+          <p class="card-wish" id="greetingWish">愿冬日的每一片雪，<br>都落在你的心愿上。</p>
+
+          <button class="enter-btn" id="enterBtn" type="button">
+            <span>开启圣诞夜</span>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h13M13 6.5l5.5 5.5-5.5 5.5"/></svg>
+          </button>
+
+          <div class="wax-seal" aria-hidden="true">
+            <b>25</b>
+            <small>DEC</small>
+          </div>
+          </div><!-- /.card-paper -->
+        </article>
+      </div>
+
+      <button class="outside-hint" id="outsideHint" type="button">
+        <span class="hint-pulse" aria-hidden="true"></span>
+        <span>轻触卡片以外任意处，收下这份圣诞惊喜</span>
+        <span class="hint-key" aria-hidden="true">ESC</span>
+      </button>
+    </div>
+  </main>
+
+  <noscript>
+    <div class="no-script">这封圣诞贺卡需要启用 JavaScript 才能打开。请在浏览器中允许 JavaScript 后刷新页面。</div>
+  </noscript>
+
+  <script defer src="./js/utils.js"></script>
+  <script defer src="./js/backdrop.js"></script>
+  <script defer src="./js/tree.js"></script>
+  <script defer src="./js/effects.js"></script>
+  <script defer src="./js/music.js"></script>
+  <script defer src="./js/main.js"></script>
+</body>
+</html>
