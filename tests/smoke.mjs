@@ -39,11 +39,22 @@ async function clickElement(page, selector) {
   }, selector);
 }
 
-async function waitForCardHidden(page) {
+async function waitForCardHidden(page, options = {}) {
   await page.waitForFunction(() => {
     const s = window.__christmas.getState();
     return !s.cardOpen && !s.closing && s.cardHidden;
   }, null, { timeout: 4000 });
+  if (!options.keepIntro) {
+    const skipped = await page.evaluate(() => {
+      const s = window.__christmas.getState();
+      if (!s.intro.active) return false;
+      window.__christmas.skipIntro();
+      return true;
+    });
+    if (skipped) {
+      await page.waitForFunction(() => !window.__christmas.getState().intro.active, null, { timeout: 2000 });
+    }
+  }
 }
 
 async function waitForDirection(page, expected) {
@@ -119,6 +130,10 @@ async function runDesktop() {
       assert.equal(s.webgl.pointCount < 1500, true, `points=${s.webgl.pointCount}`);
       assert.equal(s.webgl.counts.ornaments, 60);
       assert.equal(s.webgl.counts.lights, 438);
+      assert.equal(s.webgl.counts.bells, 10);
+      assert.equal(s.webgl.counts.snowflakes, 16);
+      assert.equal(s.webgl.counts.bows, 11);
+      assert.ok(s.webgl.foliage.needleBlades > 400, `needle blades=${s.webgl.foliage.needleBlades}`);
       assert.equal(s.webgl.lightStats.helixCount, 378);
       assert.equal(s.webgl.lightStats.minSize >= 0.24, true, `smallest light=${s.webgl.lightStats.minSize}`);
       assert.equal(s.webgl.lightStats.maxSize <= 0.37, true, `largest light=${s.webgl.lightStats.maxSize}`);
@@ -243,6 +258,8 @@ async function runDesktop() {
       assert.equal(musicAfterGesture.musicOn, true);
       assert.equal(musicAfterGesture.music.enabled, true);
       assert.ok(musicAfterGesture.music.scheduledNotes > 0);
+      assert.equal(musicAfterGesture.music.tempoBpm, 132);
+      assert.ok(musicAfterGesture.music.beatSec < 0.5);
       let musicUi = await page.evaluate(() => {
         const button = document.querySelector("#musicBtn");
         return {
@@ -257,6 +274,7 @@ async function runDesktop() {
       metrics.desktop.music = {
         contextState: musicAfterGesture.music.contextState,
         scheduledNotes: musicAfterGesture.music.scheduledNotes,
+        tempoBpm: musicAfterGesture.music.tempoBpm,
       };
 
       const info = await page.evaluate(() => {
@@ -319,7 +337,7 @@ async function runDesktop() {
       await page.evaluate(() => localStorage.removeItem("starlit-christmas.name"));
     });
 
-    await step("desktop: 点击卡片以外区域关闭贺卡，圣诞树与新雪景出现，旧底部提示已移除", async () => {
+    await step("desktop: 点击卡片以外关闭贺卡并进入 4.4 秒开场，轻触可跳过且不会重播", async () => {
       const target = await page.evaluate(() => {
         const el = document.elementFromPoint(26, 26);
         const name = el ? `${el.tagName}#${el.id}.${el.className}` : "none";
@@ -329,12 +347,47 @@ async function runDesktop() {
       assert.ok(target.includes("greetingLayer"), target);
       let s = await state(page);
       assert.equal(s.cardOpen, false);
-      await waitForCardHidden(page);
+      await waitForCardHidden(page, { keepIntro: true });
+      s = await state(page);
+      assert.equal(s.intro.active, true, JSON.stringify(s.intro));
+      assert.equal(s.intro.played, true, JSON.stringify(s.intro));
+      assert.ok(s.intro.durationMs >= 3000 && s.intro.durationMs <= 5000, JSON.stringify(s.intro));
+      assert.ok(s.intro.progress > 0 && s.intro.progress < 1, JSON.stringify(s.intro));
+      assert.ok(s.webgl.reveal < 1, `lights should still be waking up: ${s.webgl.reveal}`);
+      const opening = await page.evaluate(() => ({
+        worldOpacity: parseFloat(getComputedStyle(document.querySelector("#world")).opacity),
+        snowOpacity: parseFloat(getComputedStyle(document.querySelector("#snow")).opacity),
+        skipHidden: document.querySelector("#introSkip").hidden,
+      }));
+      assert.ok(opening.worldOpacity < 0.95, JSON.stringify(opening));
+      assert.ok(opening.snowOpacity < 0.5, JSON.stringify(opening));
+      assert.equal(opening.skipHidden, false);
+      await page.evaluate(() => {
+        window.dispatchEvent(
+          new PointerEvent("pointerdown", {
+            bubbles: true,
+            cancelable: true,
+            pointerId: 91,
+            pointerType: "touch",
+            clientX: 720,
+            clientY: 460,
+          })
+        );
+      });
+      await page.waitForFunction(() => !window.__christmas.getState().intro.active, null, { timeout: 2000 });
+      s = await state(page);
+      assert.equal(s.intro.skipped, true);
+      assert.equal(s.webgl.reveal, 1.1);
+      assert.equal(s.fireworks.manualLaunches >= 1, true);
       await page.waitForTimeout(750);
+      await page.waitForFunction(
+        () => parseFloat(getComputedStyle(document.querySelector("#world")).opacity) > 0.999,
+        null,
+        { timeout: 2000 }
+      );
       s = await state(page);
       assert.equal(s.sceneReady, true);
       assert.equal(s.fireworks.mode, "scene");
-      assert.equal(s.fireworks.manualLaunches >= 1, true);
       const visibility = await page.evaluate(() => {
         const world = document.querySelector("#world");
         const header = document.querySelector(".site-header");
@@ -482,6 +535,7 @@ async function runDesktop() {
       const before = await state(page);
       await pointer(page, "pointerdown", 620, 410, { pointerId: 31 });
       await pointer(page, "pointermove", 800, 410, { pointerId: 31 });
+      await page.waitForTimeout(180);
       await pointer(page, "pointerup", 800, 410, { pointerId: 31, buttons: 0 });
       await waitForDirection(page, "正面");
       let after = await state(page);
@@ -498,6 +552,17 @@ async function runDesktop() {
       assert.ok(after.tilt > tiltBefore + 0.2);
       assert.ok(after.tilt <= 0.56 + 1e-6);
       metrics.desktop.tiltAfterDrag = Number(after.tilt.toFixed(3));
+
+      // A quick flick keeps a little angular momentum that decays smoothly.
+      await pointer(page, "pointerdown", 600, 430, { pointerId: 33 });
+      await pointer(page, "pointermove", 750, 430, { pointerId: 33 });
+      await pointer(page, "pointerup", 750, 430, { pointerId: 33, buttons: 0 });
+      const spinStart = await state(page);
+      assert.ok(Math.abs(spinStart.spinVelocity) > 0.05, `spinVelocity=${spinStart.spinVelocity}`);
+      await page.waitForTimeout(260);
+      const spinLater = await state(page);
+      assert.ok(spinLater.targetAngle < spinStart.targetAngle - 0.02, `${spinStart.targetAngle} -> ${spinLater.targetAngle}`);
+      assert.ok(Math.abs(spinLater.spinVelocity) < Math.abs(spinStart.spinVelocity), `${spinStart.spinVelocity} -> ${spinLater.spinVelocity}`);
     });
 
     await step("desktop: 轻点夜空和烟花按钮都会发射新烟花", async () => {
@@ -511,9 +576,15 @@ async function runDesktop() {
       assert.ok(after.fireworks.rockets + after.fireworks.particles > 0);
 
       before = after;
+      const heartBaseline = after.fireworks.heartBursts;
       await clickElement(page, "#fireworkBtn");
       after = await state(page);
       assert.equal(after.fireworks.manualLaunches, before.fireworks.manualLaunches + 1);
+      await page.waitForFunction(
+        (baseline) => window.__christmas.getState().fireworks.heartBursts > baseline,
+        heartBaseline,
+        { timeout: 5000 }
+      );
 
       // Freeze new automatic launches, let every existing trail finish, then
       // check the real canvas alpha. A sticky 1/255 destination-out residue
@@ -548,6 +619,49 @@ async function runDesktop() {
       assert.equal(residual.nonZero, 0, JSON.stringify(residual));
       assert.equal(residual.maxAlpha, 0);
       metrics.desktop.fireworksResidual = residual;
+
+      await page.waitForFunction(() => window.__christmas.getState().fireworkWishVisible, null, { timeout: 5500 });
+      const wishText = await page.evaluate(() =>
+        document.querySelector("#fireworkWish").textContent.replace(/\s+/g, "")
+      );
+      assert.equal(wishText, "高咏琪，圣诞快乐");
+    });
+
+    await step("desktop: 点星星落下星尘与爱心，点礼物打开礼盒并显示一句专属祝福", async () => {
+      let before = await state(page);
+      const star = before.starScreen;
+      await pointer(page, "pointerdown", star.x, star.y, { pointerId: 45 });
+      await pointer(page, "pointerup", star.x, star.y, { pointerId: 45, buttons: 0 });
+      let after = await state(page);
+      assert.equal(after.magic.starWishes, before.magic.starWishes + 1);
+      assert.equal(after.fireworks.manualLaunches, before.fireworks.manualLaunches);
+      assert.ok(after.magic.particles > 20, JSON.stringify(after.magic));
+
+      const gifts = await page.evaluate(() => window.__christmas.getGiftTargets());
+      assert.ok(gifts.length >= 18, `gift targets=${gifts.length}`);
+      const visible = gifts.filter((gift) => gift.frontFacing && gift.x > 400 && gift.x < 1080);
+      assert.ok(visible.length > 0, "there should be a front-facing gift to tap");
+      const target = visible.reduce((best, gift) => (gift.y > best.y ? gift : best), visible[0]);
+      before = await state(page);
+      await pointer(page, "pointerdown", target.x, target.y, { pointerId: 46 });
+      await pointer(page, "pointerup", target.x, target.y, { pointerId: 46, buttons: 0 });
+      after = await state(page);
+      assert.equal(after.magic.giftSparkles, before.magic.giftSparkles + 1);
+      assert.equal(after.giftNoteOpen, true);
+      assert.equal(after.fireworks.manualLaunches, before.fireworks.manualLaunches);
+      const note = await page.evaluate(() => {
+        const el = document.querySelector("#giftNote");
+        return {
+          visible: el.classList.contains("is-visible"),
+          hidden: el.getAttribute("aria-hidden"),
+          text: document.querySelector("#giftNoteText").textContent,
+        };
+      });
+      assert.equal(note.visible, true);
+      assert.equal(note.hidden, "false");
+      assert.ok(note.text.length >= 12, note.text);
+      await clickElement(page, "#giftNoteClose");
+      assert.equal((await state(page)).giftNoteOpen, false);
     });
 
     await step("desktop: 方向键、空格和 M 键键盘操作可用", async () => {
@@ -558,7 +672,7 @@ async function runDesktop() {
         return { prevented: event.defaultPrevented };
       });
       assert.equal(left.prevented, true);
-      await waitForDirection(page, "左侧");
+      await waitForDirection(page, ["正面", "右侧", "背面", "左侧"][(before.directionIndex + 3) % 4]);
       let after = await state(page);
       assert.ok(Math.abs(after.targetAngle - (before.targetAngle - Math.PI / 2)) < 0.02);
 
@@ -613,8 +727,10 @@ async function runDesktop() {
       assert.equal(dom.worldInert, true);
 
       await page.keyboard.press("Escape");
-      await waitForCardHidden(page);
-      assert.equal((await state(page)).cardOpen, false);
+      await waitForCardHidden(page, { keepIntro: true });
+      let reclosed = await state(page);
+      assert.equal(reclosed.cardOpen, false);
+      assert.equal(reclosed.intro.active, false, "the opening must not replay on every reopen");
 
       await clickElement(page, "#cardBtn");
       await page.waitForTimeout(120);
@@ -775,6 +891,9 @@ async function runMobile() {
             clientY: 435,
           })
         );
+      });
+      await page.waitForTimeout(180);
+      await page.evaluate(() => {
         window.dispatchEvent(
           new PointerEvent("pointerup", {
             bubbles: true,
@@ -806,8 +925,8 @@ async function runMobile() {
           pointerType: "touch",
           isPrimary: true,
           button: 0,
-          clientX: 190,
-          clientY: 230,
+          clientX: 36,
+          clientY: 270,
         };
         world.dispatchEvent(new PointerEvent("pointerdown", { ...init, buttons: 1 }));
         window.dispatchEvent(new PointerEvent("pointerup", { ...init, buttons: 0 }));

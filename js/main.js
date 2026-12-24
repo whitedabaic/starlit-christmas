@@ -8,11 +8,14 @@
   var app = document.getElementById("app");
   var world = document.getElementById("world");
   var backdrop = new C.Backdrop(document.getElementById("backdrop"));
+  var overlayCanvas = document.getElementById("overlay");
   var treeFrontCanvas = document.getElementById("treeFront");
-  var tree = new C.TreeRenderer(document.getElementById("tree"), document.getElementById("overlay"), "ground");
+  var tree = new C.TreeRenderer(document.getElementById("tree"), overlayCanvas, "ground");
   var canopy = new C.TreeRenderer(treeFrontCanvas, null, "canopy");
-  var snow = new C.Snowfall(document.getElementById("snow"));
+  var snowCanvas = document.getElementById("snow");
+  var snow = new C.Snowfall(snowCanvas);
   var fireworks = new C.Fireworks(document.getElementById("fireworks"));
+  var magic = new C.MagicLayer(document.getElementById("magic"));
   var music = new C.MusicBox();
 
   var greetingLayer = document.getElementById("greetingLayer");
@@ -22,6 +25,11 @@
   var cardBtn = document.getElementById("cardBtn");
   var musicBtn = document.getElementById("musicBtn");
   var fireworkBtn = document.getElementById("fireworkBtn");
+  var introSkipBtn = document.getElementById("introSkip");
+  var fireworkWish = document.getElementById("fireworkWish");
+  var giftNote = document.getElementById("giftNote");
+  var giftNoteText = document.getElementById("giftNoteText");
+  var giftNoteClose = document.getElementById("giftNoteClose");
   var cardName = document.getElementById("cardName");
   var liveRegion = document.getElementById("liveRegion");
   var webglFallback = document.getElementById("webglFallback");
@@ -46,6 +54,9 @@
     directionIndex: 0,
     fps: 60,
     autoRotating: false,
+    spinVelocity: 0,
+    lowQuality: false,
+    slowWindows: 0,
   };
 
   var reducedMotion = C.prefersReducedMotion();
@@ -58,8 +69,86 @@
   var fpsFrames = 0;
   var totalFrames = 0;
   var resizeQueued = false;
+  var wishTimer = 0;
+  var wishHideTimer = 0;
+  var giftNoteTimer = 0;
+  var currentGift = -1;
+  var intro = { active: false, played: false, skipped: false, startedAt: 0, duration: 4400 };
+  var INTRO_DURATION = 4400;
+  var clickShieldUntil = 0;
+  var introSnapTimer = 0;
 
   var DEFAULT_NAME = "高咏琪";
+  var GIFT_WISHES = [
+    "{name}，愿你今年的每一次期待，都有温柔的回音。",
+    "愿冬夜有灯，身边有人，心里有光。",
+    "愿你所念皆如愿，所行化坦途。",
+    "愿平安喜乐，常伴你左右。",
+    "愿日子清透，世事温柔，抬头总有星光。",
+    "愿你不慌不忙，一程有一程的欢喜。",
+    "愿所有奔忙都有归处，所有热爱都有回声。",
+    "愿你在新的一年里，被偏爱，也自在。",
+    "愿你眼里有光，心里有海，身边有爱你的人。",
+    "愿小小的惊喜，常常落在你的日常里。",
+    "愿这个冬天不太冷，想见的人都在身旁。",
+    "愿每一片落雪，都替你捎去一个好消息。",
+    "愿你的心愿像这棵树上的灯，一盏一盏亮起来。",
+    "愿你往后的每一天，都有值得微笑的小事。",
+    "愿好运像今晚的星光，悄悄地围着你转。",
+    "愿新的一年，所求皆所愿，所遇皆良善。",
+  ];
+
+  // ---------------------------------------------------------------------------
+  // Small transient notes: gift wishes and the after-fireworks blessing
+  // ---------------------------------------------------------------------------
+
+  function hideGiftNote() {
+    if (giftNoteTimer) {
+      window.clearTimeout(giftNoteTimer);
+      giftNoteTimer = 0;
+    }
+    giftNote.classList.remove("is-visible");
+    giftNote.setAttribute("aria-hidden", "true");
+    currentGift = -1;
+  }
+
+  function showGiftNote(index) {
+    currentGift = index;
+    var template = GIFT_WISHES[Math.abs(index) % GIFT_WISHES.length];
+    giftNoteText.textContent = template.replace("{name}", state.name);
+    giftNote.classList.remove("is-visible");
+    giftNote.setAttribute("aria-hidden", "false");
+    // Restart the lid-lifting transition when another gift is tapped.
+    // eslint-disable-next-line no-unused-expressions
+    giftNote.offsetWidth;
+    giftNote.classList.add("is-visible");
+    if (giftNoteTimer) window.clearTimeout(giftNoteTimer);
+    giftNoteTimer = window.setTimeout(hideGiftNote, 7600);
+  }
+
+  function hideFireworkWish() {
+    if (wishTimer) {
+      window.clearTimeout(wishTimer);
+      wishTimer = 0;
+    }
+    if (wishHideTimer) {
+      window.clearTimeout(wishHideTimer);
+      wishHideTimer = 0;
+    }
+    fireworkWish.classList.remove("is-visible");
+  }
+
+  function showFireworkWish(delayMs) {
+    hideFireworkWish();
+    wishTimer = window.setTimeout(function () {
+      wishTimer = 0;
+      fireworkWish.classList.add("is-visible");
+      wishHideTimer = window.setTimeout(function () {
+        fireworkWish.classList.remove("is-visible");
+        wishHideTimer = 0;
+      }, 6200);
+    }, delayMs === undefined ? 3400 : delayMs);
+  }
 
   // ---------------------------------------------------------------------------
   // Recipient name: 高咏琪 by default, optionally overridden by ?name=
@@ -119,6 +208,117 @@
     }
   }
 
+  function introEase(t) {
+    t = clamp(t, 0, 1);
+    return t * t * (3 - 2 * t);
+  }
+
+  function startIntro() {
+    if (intro.played || reducedMotion) return false;
+    intro.active = true;
+    intro.played = true;
+    intro.skipped = false;
+    intro.startedAt = performance.now();
+    intro.duration = INTRO_DURATION;
+    app.classList.add("intro-active");
+    hideGiftNote();
+    hideFireworkWish();
+    fireworks.autoTimer = 99;
+    fireworks.particles.length = 0;
+    fireworks.rockets.length = 0;
+    fireworks.flashes.length = 0;
+    fireworks.clearCanvas();
+    world.style.opacity = "0";
+    treeFrontCanvas.style.opacity = "0";
+    overlayCanvas.style.opacity = "0";
+    snowCanvas.style.opacity = "0";
+    tree.reveal = -0.12;
+    canopy.reveal = -0.12;
+    magic.ambient = 0;
+    magic.particles.length = 0;
+    magic.clearGather();
+    var star = tree.getStarScreen();
+    magic.beginGather(star.x, star.y, 1850);
+    introSkipBtn.hidden = false;
+    liveRegion.textContent = "圣诞夜正在亮起。轻触任意处可以跳过开场。";
+    return true;
+  }
+
+  function finishIntro(skipped) {
+    if (!intro.active) return false;
+    intro.active = false;
+    intro.skipped = !!skipped;
+    if (skipped) clickShieldUntil = performance.now() + 350;
+    app.classList.remove("intro-active");
+    world.style.removeProperty("opacity");
+    treeFrontCanvas.style.removeProperty("opacity");
+    overlayCanvas.style.removeProperty("opacity");
+    snowCanvas.style.removeProperty("opacity");
+    if (skipped) {
+      // Skipping should arrive at the finished scene at once rather than
+      // spend another second fading from a half-lit intermediate frame.
+      app.classList.add("intro-snapped");
+      if (introSnapTimer) window.clearTimeout(introSnapTimer);
+      introSnapTimer = window.setTimeout(function () {
+        introSnapTimer = 0;
+        app.classList.remove("intro-snapped");
+      }, 380);
+    }
+    tree.reveal = 1.1;
+    canopy.reveal = 1.1;
+    magic.ambient = 1;
+    magic.clearGather();
+    state.spinVelocity = 0;
+    introSkipBtn.hidden = true;
+    lastInteraction = performance.now();
+    fireworks.autoTimer = 0;
+    fireworks.finale();
+    liveRegion.textContent = "圣诞夜已亮起。拖动、滚动或左右滑动，可以环顾圣诞树；轻点星星或礼物试试看。";
+    return true;
+  }
+
+  // One tap anywhere ends the opening (and is consumed by the intro rather
+  // than starting an orbit drag). Music is still unlocked by the same gesture.
+  window.addEventListener(
+    "pointerdown",
+    function (event) {
+      if (!intro.active) return;
+      event.preventDefault();
+      event.stopPropagation();
+      finishIntro(true);
+    },
+    true
+  );
+  window.addEventListener(
+    "click",
+    function (event) {
+      if (performance.now() >= clickShieldUntil) return;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+    },
+    true
+  );
+  introSkipBtn.addEventListener("click", function () {
+    finishIntro(true);
+  });
+  giftNoteClose.addEventListener("click", hideGiftNote);
+
+  function updateIntro(now) {
+    if (!intro.active) return;
+    var p = clamp((now - intro.startedAt) / intro.duration, 0, 1);
+    var treeAlpha = introEase((p - 0.13) / 0.38);
+    world.style.opacity = treeAlpha.toFixed(3);
+    treeFrontCanvas.style.opacity = treeAlpha.toFixed(3);
+    var lightProgress = clamp((p - 0.27) / 0.52, 0, 1);
+    var reveal = -0.12 + lightProgress * 1.22;
+    tree.reveal = reveal;
+    canopy.reveal = reveal;
+    overlayCanvas.style.opacity = introEase((p - 0.72) / 0.17).toFixed(3);
+    snowCanvas.style.opacity = introEase((p - 0.78) / 0.22).toFixed(3);
+    magic.ambient = introEase((p - 0.2) / 0.3);
+    if (p >= 1) finishIntro(false);
+  }
+
   function closeCard(source) {
     if (!state.cardOpen || state.closing) return;
     clearPendingHide();
@@ -131,10 +331,15 @@
     document.body.classList.add("scene-ready");
     setSceneInert(false);
     fireworks.setMode("scene");
-    fireworks.finale();
+    if (!startIntro()) {
+      magic.ambient = 1;
+      fireworks.finale();
+    }
     lastInteraction = performance.now();
 
-    liveRegion.textContent = "贺卡已收起。拖动、滚动或左右滑动，可以环顾圣诞树；轻点夜空可以放烟花。";
+    if (!intro.active) {
+      liveRegion.textContent = "贺卡已收起。拖动、滚动或左右滑动，可以环顾圣诞树；轻点夜空可以放烟花。";
+    }
     world.focus({ preventScroll: true });
     greetingLayer.inert = true;
 
@@ -150,6 +355,14 @@
 
   function openCard() {
     if (state.cardOpen && !state.closing) return;
+    app.classList.remove("intro-snapped");
+    if (introSnapTimer) {
+      window.clearTimeout(introSnapTimer);
+      introSnapTimer = 0;
+    }
+    if (intro.active) finishIntro(true);
+    hideGiftNote();
+    hideFireworkWish();
     clearPendingHide();
     state.cardOpen = true;
     state.closing = false;
@@ -250,11 +463,13 @@
 
   fireworkBtn.addEventListener("click", function () {
     fireworks.finale();
+    showFireworkWish();
     liveRegion.textContent = "夜空中绽放了一组烟花。";
   });
 
   function rotateBy(direction) {
-    if (state.cardOpen || state.closing) return;
+    if (state.cardOpen || state.closing || intro.active) return;
+    state.spinVelocity = 0;
     state.targetAngle += direction * (Math.PI / 2);
     lastInteraction = performance.now();
   }
@@ -266,9 +481,10 @@
   // ---------------------------------------------------------------------------
 
   world.addEventListener("pointerdown", function (event) {
-    if (state.cardOpen || state.closing) return;
+    if (state.cardOpen || state.closing || intro.active) return;
     if (event.pointerType === "mouse" && event.button !== 0) return;
     if (drag) return;
+    state.spinVelocity = 0;
     drag = {
       id: event.pointerId,
       startX: event.clientX,
@@ -278,6 +494,8 @@
       startTime: performance.now(),
       moved: false,
       pointerType: event.pointerType || "mouse",
+      velocity: 0,
+      lastMoveAt: performance.now(),
     };
     world.classList.add("is-dragging");
     try {
@@ -293,18 +511,42 @@
     if (!drag || event.pointerId !== drag.id) return;
     var dx = event.clientX - drag.lastX;
     var dy = event.clientY - drag.lastY;
+    var moveNow = performance.now();
+    var moveDt = Math.max(8, Math.min(120, moveNow - drag.lastMoveAt));
+    drag.lastMoveAt = moveNow;
     drag.lastX = event.clientX;
     drag.lastY = event.clientY;
     var total = Math.hypot(event.clientX - drag.startX, event.clientY - drag.startY);
     if (total > 5) drag.moved = true;
     if (drag.moved) {
-      state.targetAngle -= dx * 0.0062;
+      var angleStep = -dx * 0.0062;
+      state.targetAngle += angleStep;
       state.targetTilt = clamp(state.targetTilt + dy * 0.0027, -0.02, 0.56);
+      var instantVelocity = angleStep / (moveDt / 1000);
+      drag.velocity = drag.velocity * 0.58 + instantVelocity * 0.42;
       lastInteraction = performance.now();
     }
   });
 
+  function handleSceneTap(px, py) {
+    if (tree.hitStar(px, py)) {
+      var star = tree.getStarScreen();
+      magic.starWish(star.x, star.y);
+      liveRegion.textContent = "星星落下了一场金色的星尘，还有几颗爱心。";
+      return;
+    }
+    var giftIndex = tree.pickGift(px, py);
+    if (giftIndex >= 0) {
+      magic.giftSparkle(px, py);
+      showGiftNote(giftIndex);
+      liveRegion.textContent = "礼物盒打开了：" + giftNoteText.textContent;
+      return;
+    }
+    fireworks.launchClick(px, py);
+  }
+
   function finishPointer(event) {
+    if (intro.active) return;
     if (!drag || event.pointerId !== drag.id) return;
     var ended = drag;
     drag = null;
@@ -316,8 +558,13 @@
     }
     var elapsed = performance.now() - ended.startTime;
     if (!ended.moved && elapsed < 700 && event.type === "pointerup") {
-      fireworks.launchClick(event.clientX, event.clientY);
+      handleSceneTap(event.clientX, event.clientY);
       lastInteraction = performance.now();
+    } else if (ended.moved && event.type === "pointerup") {
+      // Keep a gentle, decaying angular momentum after the finger lifts.
+      if (performance.now() - ended.lastMoveAt < 140) {
+        state.spinVelocity = clamp(ended.velocity, -1.25, 1.25);
+      }
     }
   }
 
@@ -327,7 +574,7 @@
   window.addEventListener(
     "wheel",
     function (event) {
-      if (state.cardOpen || state.closing) return;
+      if (state.cardOpen || state.closing || intro.active) return;
       if (event.ctrlKey) return; // Leave pinch zoom to the browser.
       if (event.target && event.target.closest && event.target.closest("input, textarea")) return;
       if (event.cancelable) event.preventDefault();
@@ -342,6 +589,7 @@
       }
       var primary = Math.abs(dx) > Math.abs(dy) ? dx : dy;
       primary = clamp(primary, -420, 420);
+      state.spinVelocity = 0;
       state.targetAngle += primary * 0.0025;
       if (event.shiftKey) {
         state.targetTilt = clamp(state.targetTilt + primary * 0.0008, -0.02, 0.56);
@@ -357,6 +605,14 @@
 
   window.addEventListener("keydown", function (event) {
     if (event.defaultPrevented) return;
+
+    if (intro.active) {
+      if (event.key === "Escape" || event.key === " " || event.key === "Enter") {
+        event.preventDefault();
+        finishIntro(true);
+      }
+      return;
+    }
 
     if (state.cardOpen) {
       if (event.key === "Escape") {
@@ -408,12 +664,15 @@
     var w = Math.max(1, window.innerWidth);
     var h = Math.max(1, window.innerHeight);
     var dpr = window.devicePixelRatio || 1;
-    backdrop.resize(w, h, dpr);
-    tree.resize(w, h, dpr);
-    canopy.resize(w, h, dpr);
-    snow.resize(w, h, dpr);
+    var renderDpr = Math.min(dpr, state.lowQuality ? 1.25 : 2);
+    backdrop.resize(w, h, renderDpr);
+    tree.resize(w, h, renderDpr);
+    canopy.resize(w, h, renderDpr);
+    snow.resize(w, h, renderDpr);
     snow.reduced = reducedMotion;
-    fireworks.resize(w, h, dpr);
+    magic.resize(w, h, renderDpr);
+    magic.reduced = reducedMotion;
+    fireworks.resize(w, h, renderDpr);
     var splitLayers = tree.ok && canopy.ok;
     if (tree.ok) tree.layerMode = splitLayers ? "ground" : "full";
     treeFrontCanvas.hidden = !splitLayers;
@@ -448,6 +707,22 @@
       state.fps = (fpsFrames * 1000) / (now - fpsWindowStart);
       fpsFrames = 0;
       fpsWindowStart = now;
+      if (!state.cardOpen && !state.closing && !intro.active && !state.lowQuality) {
+        if (state.fps < 38) {
+          state.slowWindows++;
+          if (state.slowWindows >= 2) {
+            state.lowQuality = true;
+            state.slowWindows = 0;
+            snow.quality = 0.62;
+            magic.setDustScale(0.62);
+            fireworks.performance = 0.72;
+            applyResize();
+            liveRegion.textContent = "已自动降低一些粒子与画面精度，让旋转更流畅。";
+          }
+        } else {
+          state.slowWindows = 0;
+        }
+      }
     }
   }
 
@@ -460,6 +735,14 @@
     simTime += dt;
     totalFrames++;
     updateFps(now);
+
+    if (intro.active) updateIntro(now);
+    if (!drag && !intro.active && Math.abs(state.spinVelocity) > 0.004) {
+      state.targetAngle += state.spinVelocity * dt;
+      state.spinVelocity *= Math.exp(-dt * 4.0);
+      lastInteraction = now;
+    }
+    if (Math.abs(state.spinVelocity) <= 0.004) state.spinVelocity = 0;
 
     var idle = now - lastInteraction;
     state.autoRotating = !state.cardOpen && !drag && !reducedMotion && idle > 5000;
@@ -483,6 +766,8 @@
     canopy.render(simTime);
     fireworks.update(dt, simTime);
     snow.draw(dt, simTime);
+    magic.update(dt);
+    magic.draw(simTime);
     updateDirection(state.angle);
   }
 
@@ -495,6 +780,8 @@
     var onReducedChange = function (event) {
       reducedMotion = event.matches;
       snow.reduced = reducedMotion;
+      magic.reduced = reducedMotion;
+      if (reducedMotion && intro.active) finishIntro(true);
     };
     if (media.addEventListener) media.addEventListener("change", onReducedChange);
     else if (media.addListener) media.addListener(onReducedChange);
@@ -540,6 +827,8 @@
         directionEnglish: DIRECTIONS[state.directionIndex].en,
         directionIndex: state.directionIndex,
         autoRotating: state.autoRotating,
+        spinVelocity: state.spinVelocity,
+        lowQuality: state.lowQuality,
         musicOn: !!state.musicOn,
         music: music.getDebugInfo(),
         webgl: tree.getDebugInfo(),
@@ -548,6 +837,17 @@
           canopy: canopy.ok ? canopy.layerMode : "unavailable",
         },
         fireworks: fireworks.getDebugInfo(),
+        magic: magic.getDebugInfo(),
+        intro: {
+          active: intro.active,
+          played: intro.played,
+          skipped: intro.skipped,
+          durationMs: intro.duration,
+          progress: intro.active ? clamp((performance.now() - intro.startedAt) / intro.duration, 0, 1) : intro.played ? 1 : 0,
+        },
+        giftNoteOpen: currentGift >= 0,
+        fireworkWishVisible: fireworkWish.classList.contains("is-visible"),
+        starScreen: tree.getStarScreen(),
         snowCount: snow.flakes.length,
         fps: state.fps,
         totalFrames: totalFrames,
@@ -558,6 +858,23 @@
           dpr: window.devicePixelRatio || 1,
         },
       };
+    },
+    skipIntro: function () {
+      return finishIntro(true);
+    },
+    getGiftTargets: function () {
+      return tree.gifts.targets.map(function (t, index) {
+        var p = tree.project(t.x, (t.bottom + t.top) * 0.5, t.z);
+        return {
+          index: index,
+          x: p.x,
+          y: p.y,
+          pixelsPerUnit: p.pixelsPerUnit,
+          bottom: t.bottom,
+          top: t.top,
+          frontFacing: t.x * Math.sin(state.angle) + t.z * Math.cos(state.angle) > 0,
+        };
+      });
     },
   };
 

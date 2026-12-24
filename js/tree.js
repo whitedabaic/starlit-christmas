@@ -91,13 +91,15 @@
     var rng = mulberry32(0xdec25a);
     var trunkValues = [];
     var ornamentValues = [];
+    var trinketValues = [];
     var glowValues = [];
-    var counts = { needles: 0, trunk: 0, lights: 0, frost: 0, ornaments: 0, snowcaps: 0 };
+    var counts = { needles: 0, trunk: 0, lights: 0, frost: 0, ornaments: 0, snowcaps: 0, bells: 0, snowflakes: 0, bows: 0 };
 
     function add(x, y, z, color, size, phase, kind) {
       var target;
       if (kind === 0) target = trunkValues;
       else if (kind === 3) target = ornamentValues;
+      else if (kind >= 5) target = trinketValues;
       else target = glowValues;
       target.push(
         x,
@@ -114,7 +116,10 @@
       else if (kind === 1) counts.lights++;
       else if (kind === 2) counts.frost++;
       else if (kind === 3) counts.ornaments++;
-      else counts.snowcaps++;
+      else if (kind === 4) counts.snowcaps++;
+      else if (kind === 5) counts.bells++;
+      else if (kind === 6) counts.snowflakes++;
+      else counts.bows++;
     }
 
     var SNOW_A = [205, 231, 232];
@@ -256,14 +261,15 @@
       zonesLowToHigh: lightZones,
     };
 
-    // Jewel-toned ornaments, with a tiny golden cap-light above each one.
+    // Quiet, coordinated ornaments: champagne gold, pearl white, wine red and
+    // a little deep pine green. The fragment shader also gives them glass,
+    // frosted or metallic finishes from their phase.
     var ornamentPalette = [
-      { color: [255, 85, 84], weight: 0.3 },
-      { color: [255, 202, 108], weight: 0.24 },
-      { color: [240, 231, 204], weight: 0.16 },
-      { color: [104, 231, 185], weight: 0.13 },
-      { color: [115, 173, 255], weight: 0.11 },
-      { color: [255, 130, 174], weight: 0.06 },
+      { color: [232, 192, 125], weight: 0.3 },
+      { color: [240, 233, 215], weight: 0.25 },
+      { color: [151, 44, 58], weight: 0.24 },
+      { color: [39, 94, 70], weight: 0.1 },
+      { color: [194, 148, 88], weight: 0.11 },
     ];
     function pickOrnamentColor() {
       var roll = rng();
@@ -297,6 +303,63 @@
       );
     }
 
+    // A few small keepsake ornaments tucked between the baubles: ice-white
+    // snowflakes, tiny gold bells and little ribbon bows. They share the same
+    // depth-tested point pass but use their own procedural silhouettes.
+    var decorRng = mulberry32(0x51c0ffee);
+    for (var sfi = 0; sfi < 16; sfi++) {
+      var sft = (sfi + 0.3 + decorRng() * 0.4) / 16;
+      var sfy = 2.1 + sft * 6.85;
+      var sfa = sfi * 2.39996323 + 0.32 + (decorRng() - 0.5) * 0.28;
+      var sfr = radiusAt(sfy) * foliageScaleAt(sfy) * 1.03 + 0.045;
+      add(
+        Math.cos(sfa) * sfr,
+        sfy,
+        Math.sin(sfa) * sfr,
+        mixColor([204, 225, 244], [243, 249, 252], decorRng()),
+        0.25 + decorRng() * 0.11,
+        decorRng() * TAU,
+        6
+      );
+    }
+    for (var bti = 0; bti < 10; bti++) {
+      var btt = (bti + 0.25 + decorRng() * 0.45) / 10;
+      var bty = 1.65 + btt * 6.6;
+      var bta = bti * 2.39996323 + 1.35 + (decorRng() - 0.5) * 0.35;
+      var btr = radiusAt(bty) * foliageScaleAt(bty) * 1.035 + 0.036;
+      add(
+        Math.cos(bta) * btr,
+        bty,
+        Math.sin(bta) * btr,
+        mixColor([220, 171, 91], [255, 222, 151], decorRng()),
+        0.3 + decorRng() * 0.095,
+        decorRng() * TAU,
+        5
+      );
+    }
+    var bowColors = [
+      [194, 58, 72],
+      [248, 218, 157],
+      [231, 221, 202],
+      [42, 108, 82],
+      [198, 137, 117],
+    ];
+    for (var rbi = 0; rbi < 11; rbi++) {
+      var rbt = (rbi + 0.3 + decorRng() * 0.35) / 11;
+      var rby = 1.25 + rbt * 7.35;
+      var rba = rbi * 2.39996323 + 2.25 + (decorRng() - 0.5) * 0.38;
+      var rbr = radiusAt(rby) * foliageScaleAt(rby) * 1.035 + 0.04;
+      add(
+        Math.cos(rba) * rbr,
+        rby,
+        Math.sin(rba) * rbr,
+        bowColors[rbi % bowColors.length],
+        0.29 + decorRng() * 0.13,
+        decorRng() * TAU,
+        7
+      );
+    }
+
     // Keep the existing ground glints in their original positions too.
     rng = mulberry32(0x668eb691);
     // Fine ice crystals scattered over the snowfield. They ride the same
@@ -324,6 +387,8 @@
       trunkCount: trunkValues.length / 9,
       ornamentData: new Float32Array(ornamentValues),
       ornamentCount: ornamentValues.length / 9,
+      trinketData: new Float32Array(trinketValues),
+      trinketCount: trinketValues.length / 9,
       glowData: new Float32Array(glowValues),
       glowCount: glowValues.length / 9,
       lightStats: lightStats,
@@ -538,17 +603,19 @@
   function buildFoliage() {
     var rng = mulberry32(0x5eedf011);
     var snowRng = mulberry32(0x5eed5a0);
+    var needleRng = mulberry32(0x5eedf0a7);
     var vertices = [];
     var snowVertices = [];
     var snowClusters = 0;
+    var needleBlades = 0;
     var TIER_COUNT = 30;
     var yStart = FOLIAGE_Y_START;
     var yEnd = FOLIAGE_Y_END;
     var spacing = (yEnd - yStart) / (TIER_COUNT - 1);
-    var deep = [5, 34, 17];
-    var mid = [14, 77, 31];
-    var light = [39, 121, 47];
-    var tip = [66, 154, 59];
+    var deep = [4, 28, 17];
+    var mid = [12, 66, 31];
+    var light = [33, 100, 48];
+    var tip = [76, 138, 76];
     var snowBlue = [162, 197, 220];
     var snowWhite = [234, 244, 248];
     var SNOW_LIFT = 0.042;
@@ -640,12 +707,14 @@
 
       for (var k = 0; k < 2 * lobes; k++) {
         var angle = offset + (k * Math.PI) / lobes;
+        var irregularity = 1 + 0.032 * Math.sin(angle * 2 + i * 0.73) + 0.018 * Math.sin(angle * 3 - i * 0.41);
         var isTip = k % 2 === 0;
         var rise = isTip ? (rng() - 0.5) * 0.045 : spacing * (0.58 + 0.16 * rng());
         var by = bottomY + rise;
         var br = isTip
           ? radiusAt(bottomY) * foliageScaleAt(bottomY) * (0.985 + 0.06 * rng())
           : radiusAt(by) * foliageScaleAt(by) * (0.76 + 0.035 * rng());
+        br *= irregularity;
         var bx = Math.cos(angle) * br;
         var bz = Math.sin(angle) * br;
         var tipMix = isTip
@@ -663,6 +732,7 @@
         ]);
 
         var topR = radiusAt(topY) * foliageScaleAt(topY) * (0.6 + 0.06 * rng());
+        topR *= 1 + (irregularity - 1) * 0.8;
         var topColor = mixColor(deep, mid, clamp(0.22 + 0.28 * rng() + 0.12 * (1 - tt), 0, 1));
         top.push([
           Math.cos(angle) * topR,
@@ -678,6 +748,46 @@
         var next = (q + 1) % (2 * lobes);
         addTri(top[q], bottom[q], bottom[next]);
         addTri(top[q], bottom[next], top[next]);
+      }
+
+      // At most tips, add two fine outward pine-needle blades. They are real
+      // mesh slivers (not green particle sprites) and soften the stepped
+      // triangle silhouette with an irregular, feathery fringe.
+      for (var nt = 0; nt < 2 * lobes; nt += 2) {
+        if (needleRng() < 0.22) continue;
+        var nb = bottom[nt];
+        var nr = Math.hypot(nb[0], nb[2]) || 1;
+        var nox = nb[0] / nr;
+        var noz = nb[2] / nr;
+        var ntx = -noz;
+        var ntz = nox;
+        var bladeLen = (0.14 + needleRng() * 0.14) * (0.82 + 0.3 * (1 - tt));
+        var bladeW = 0.024 + needleRng() * 0.025;
+        var needleColor = mixColor(nb[3], tip, 0.16 + needleRng() * 0.24);
+        var needleShade = nb[4] * (0.9 + needleRng() * 0.12);
+        var nA = [
+          nb[0] + nox * bladeLen + ntx * bladeLen * 0.24,
+          nb[1] - 0.06 - needleRng() * 0.06,
+          nb[2] + noz * bladeLen + ntz * bladeLen * 0.24,
+          needleColor, needleShade, 0,
+        ];
+        var nB = [
+          nb[0] + nox * bladeLen * 0.82 - ntx * bladeLen * 0.26,
+          nb[1] - 0.03 - needleRng() * 0.04,
+          nb[2] + noz * bladeLen * 0.82 - ntz * bladeLen * 0.26,
+          needleColor, needleShade * 0.94, 0,
+        ];
+        addTri(
+          [nb[0] - ntx * bladeW, nb[1] + 0.028, nb[2] - ntz * bladeW, needleColor, needleShade, 0],
+          [nb[0] + ntx * bladeW, nb[1] + 0.022, nb[2] + ntz * bladeW, needleColor, needleShade, 0],
+          nA
+        );
+        addTri(
+          [nb[0] - ntx * bladeW * 0.8, nb[1] + 0.018, nb[2] - ntz * bladeW * 0.8, needleColor, needleShade * 0.95, 0],
+          [nb[0] + ntx * bladeW * 0.72, nb[1] + 0.014, nb[2] + ntz * bladeW * 0.72, needleColor, needleShade * 0.95, 0],
+          nB
+        );
+        needleBlades += 2;
       }
 
       // Separate soft, tapered snow patches from the green boughs. Each
@@ -755,6 +865,7 @@
       snowVertexCount: snowVertices.length / 10,
       snowTriangleCount: snowVertices.length / 30,
       snowClusters: snowClusters,
+      needleBlades: needleBlades,
       tiers: TIER_COUNT,
       scale: FOLIAGE_SCALE,
       bottomScale: foliageScaleAt(FOLIAGE_Y_START),
@@ -787,6 +898,7 @@
     var maxWidth = 0;
     var minHeight = Infinity;
     var maxHeight = 0;
+    var hitTargets = [];
 
     var palettes = [
       { paper: [191, 57, 67], ribbon: [252, 222, 164], edge: [226, 172, 95] },
@@ -1050,6 +1162,7 @@
         stackCount++;
 
         var stackHeight = 0;
+        var stackVertexStart = vertices.length;
         var previous = base;
         var countInStack = 1 + cluster.tops[slot];
         for (var level = 0; level < countInStack; level++) {
@@ -1103,6 +1216,22 @@
           previous = current;
         }
         maxStackHeight = Math.max(maxStackHeight, stackHeight);
+        var stackLow = Infinity;
+        var stackHigh = -Infinity;
+        for (var sv = stackVertexStart; sv < vertices.length; sv += 10) {
+          stackLow = Math.min(stackLow, vertices[sv + 1]);
+          stackHigh = Math.max(stackHigh, vertices[sv + 1]);
+        }
+        hitTargets.push({
+          x: base.x,
+          z: base.z,
+          bottom: stackLow,
+          top: stackHigh,
+          width: base.w,
+          depth: base.d,
+          cluster: ci,
+          slot: slot,
+        });
       }
     }
 
@@ -1131,6 +1260,7 @@
       maxWidth: maxWidth,
       minHeight: minHeight,
       maxHeight: maxHeight,
+      targets: hitTargets,
     };
   }
 
@@ -1151,6 +1281,7 @@
     "out vec3 vColor;",
     "out float vPhase;",
     "out float vKind;",
+    "out float vHeight;",
     "void main() {",
     "  vec4 clip = uViewProj * vec4(aPos, 1.0);",
     "  gl_Position = clip;",
@@ -1158,6 +1289,7 @@
     "  vColor = aColor;",
     "  vPhase = aPhase;",
     "  vKind = aKind;",
+    "  vHeight = aPos.y;",
     "}",
   ].join("\n");
 
@@ -1167,7 +1299,9 @@
     "in vec3 vColor;",
     "in float vPhase;",
     "in float vKind;",
+    "in float vHeight;",
     "uniform float uTime;",
+    "uniform float uReveal;",
     "out vec4 outColor;",
     "void main() {",
     "  vec2 p = gl_PointCoord - 0.5;",
@@ -1184,12 +1318,15 @@
     "    outColor = vec4(col * alphaMask, alphaMask);",
     "    return;",
     "  } else if (vKind < 1.5) {",
-    "    float pulse = 0.8 + 0.2 * sin(uTime * 1.65 + vPhase);",
-    "    float spark = 0.86 + 0.14 * sin(uTime * 4.7 + vPhase * 1.9);",
+    "    float rate = 1.08 + fract(vPhase * 0.6180339) * 1.48;",
+    "    float pulse = 0.82 + 0.18 * sin(uTime * rate + vPhase);",
+    "    float spark = 0.88 + 0.12 * sin(uTime * (3.8 + rate) + vPhase * 1.9);",
+    "    float revealT = clamp((vHeight - 0.62) / 8.6, 0.0, 1.0);",
+    "    float lit = 1.0 - smoothstep(uReveal - 0.035, uReveal + 0.015, revealT);",
     "    float bulbCore = exp(-d * d * 30.0);",
     "    float halo = pow(disk, 2.25) * 0.94 + pow(disk, 1.15) * 0.28;",
-    "    col = vColor * (bulbCore * 2.25 + halo) * pulse * spark;",
-    "    col += vec3(1.0, 0.86, 0.6) * bulbCore * bulbCore * 0.78;",
+    "    col = vColor * (bulbCore * 2.25 + halo) * pulse * spark * lit;",
+    "    col += vec3(1.0, 0.86, 0.6) * bulbCore * bulbCore * 0.78 * lit;",
     "  } else if (vKind < 2.5) {",
     "    float twinkle = 0.56 + 0.44 * sin(uTime * 1.6 + vPhase);",
     "    float frostCore = exp(-d * d * 18.0);",
@@ -1199,17 +1336,20 @@
     "    vec3 normal = vec3(p.x * 2.2, -p.y * 2.2, z);",
     "    vec3 light = normalize(vec3(-0.42, 0.58, 0.70));",
     "    float diffuse = max(dot(normal, light), 0.0);",
-    "    float spec = pow(max(dot(reflect(-light, normal), vec3(0.0, 0.0, 1.0)), 0.0), 26.0);",
+    "    float material = fract(vPhase * 0.6180339);",
+    "    float gloss = material < 0.34 ? 1.35 : (material < 0.66 ? 0.32 : 1.0);",
+    "    float shininess = material < 0.34 ? 52.0 : (material < 0.66 ? 9.0 : 28.0);",
+    "    float spec = pow(max(dot(reflect(-light, normal), vec3(0.0, 0.0, 1.0)), 0.0), shininess);",
     "    float inside = smoothstep(0.99, 0.84, d);",
     "    if (inside < 0.004) discard;",
     "    vec3 body = vColor * (0.4 + 0.76 * diffuse);",
-    "    body += vec3(1.0, 0.96, 0.86) * spec * 0.85;",
-    "    body += vColor * pow(1.0 - z, 2.2) * 0.19;",
+    "    body += vec3(1.0, 0.96, 0.86) * spec * 0.85 * gloss;",
+    "    body += vColor * pow(1.0 - z, 2.2) * (material < 0.66 && material >= 0.34 ? 0.26 : 0.19);",
     "    body *= 0.94 + 0.06 * sin(uTime * 1.1 + vPhase);",
     "    float halo = 0.16 * pow(disk, 3.0);",
     "    outColor = vec4(body * inside + vColor * halo, clamp(inside + halo, 0.0, 1.0));",
     "    return;",
-    "  } else {",
+    "  } else if (vKind < 4.5) {",
     "    float angle = atan(p.y, p.x);",
     "    float shapeD = d + 0.055 * sin(angle * 3.0 + vPhase * 2.7) + 0.03 * sin(angle * 5.0 + vPhase * 1.4);",
     "    if (shapeD > 0.985) discard;",
@@ -1222,6 +1362,51 @@
     "    shade += vec3(0.03, 0.05, 0.07) * pow(1.0 - z, 2.0);",
     "    float mask = smoothstep(0.985, 0.84, shapeD);",
     "    outColor = vec4(shade * mask, mask);",
+    "    return;",
+    "  } else if (vKind < 5.5) {",
+    "    vec2 q = p * 2.0;",
+    "    float yUp = -q.y;",
+    "    float bx = abs(q.x);",
+    "    float bw = 0.25 + 0.37 * smoothstep(0.55, -0.48, yUp);",
+    "    float body = (1.0 - smoothstep(bw - 0.075, bw + 0.015, bx)) * step(yUp, 0.6) * step(-0.6, yUp);",
+    "    float knob = 1.0 - smoothstep(0.105, 0.18, length(vec2(q.x, yUp - 0.68)));",
+    "    float rim = (1.0 - smoothstep(0.06, 0.12, abs(yUp + 0.6))) * (1.0 - smoothstep(0.58, 0.68, bx));",
+    "    float clapper = 1.0 - smoothstep(0.085, 0.16, length(vec2(q.x, yUp + 0.77)));",
+    "    float bellMask = clamp(body + knob + rim + clapper, 0.0, 1.0);",
+    "    if (bellMask < 0.004) discard;",
+    "    float shine = exp(-dot(q - vec2(-0.2, 0.24), q - vec2(-0.2, 0.24)) * 13.0);",
+    "    vec3 bellShade = vColor * (0.49 + 0.43 * (1.0 - min(bx, 1.0))) + vec3(1.0, 0.93, 0.76) * shine * 0.46;",
+    "    outColor = vec4(bellShade * bellMask, bellMask);",
+    "    return;",
+    "  } else if (vKind < 6.5) {",
+    "    vec2 q = p * 2.0;",
+    "    float radius = length(q);",
+    "    float spoke = pow(abs(cos(atan(q.y, q.x) * 3.0)), 15.0);",
+    "    float edge = 0.22 + 0.66 * spoke;",
+    "    float flake = 1.0 - smoothstep(edge - 0.07, edge + 0.02, radius);",
+    "    if (flake < 0.004) discard;",
+    "    float shimmer = 0.78 + 0.22 * sin(uTime * 1.7 + vPhase);",
+    "    vec3 iceShade = vColor * (0.72 + 0.34 * exp(-radius * radius * 2.8)) * shimmer;",
+    "    iceShade += vec3(0.78, 0.92, 1.0) * pow(max(0.0, 1.0 - radius), 2.0) * 0.2;",
+    "    outColor = vec4(iceShade * flake, flake);",
+    "    return;",
+    "  } else {",
+    "    vec2 q = p * 2.0;",
+    "    float qx = abs(q.x);",
+    "    float loopD = length(vec2((qx - 0.34) / 0.43, q.y / 0.31));",
+    "    float loopOuter = 1.0 - smoothstep(0.84, 0.98, loopD);",
+    "    float holeD = length(vec2((qx - 0.34) / 0.18, q.y / 0.105));",
+    "    float loopHole = 1.0 - smoothstep(0.25, 0.5, holeD);",
+    "    float ribbonLoops = loopOuter * (1.0 - loopHole);",
+    "    float knot = 1.0 - smoothstep(0.14, 0.23, length(q));",
+    "    float tailX = 0.15 + 0.25 * (-q.y);",
+    "    float tails = (1.0 - smoothstep(0.075, 0.155, abs(qx - tailX))) * smoothstep(-0.95, -0.62, q.y) * (1.0 - smoothstep(-0.3, 0.0, q.y));",
+    "    float bowMask = clamp(ribbonLoops + knot + tails, 0.0, 1.0);",
+    "    if (bowMask < 0.004) discard;",
+    "    float bowFold = 0.53 + 0.38 * (1.0 - clamp(abs(q.y), 0.0, 1.0));",
+    "    vec3 bowShade = vColor * bowFold;",
+    "    bowShade += vec3(1.0, 0.93, 0.78) * exp(-dot(q - vec2(-0.18, 0.18), q - vec2(-0.18, 0.18)) * 16.0) * 0.28;",
+    "    outColor = vec4(bowShade * bowMask, bowMask);",
     "    return;",
     "  }",
     "  outColor = vec4(col, 1.0);",
@@ -1267,6 +1452,10 @@
     "  vec3 col = vColor * (sky + 0.82 * ndl * (0.83 + 0.17 * max(N.y, 0.0)));",
     "  // A cool edge rim keeps the scalloped tiers readable when orbiting.",
     "  col += vColor * vec3(0.08, 0.14, 0.10) * pow(max(1.0 - abs(N.y), 0.0), 1.6);",
+    "  // Fine, irregular pigment grain keeps broad triangles from looking like",
+    "  // flat plastic. It is deliberately low contrast.",
+    "  float grain = 0.94 + 0.06 * sin(vWorld.y * 11.0 + vWorld.x * 7.0) * sin(vWorld.z * 9.0 - vWorld.y * 5.0 + 1.7);",
+    "  col *= grain;",
     "  // Warm spill from the spiral light ribbon crossing these boughs.",
     "  float pulse = 0.84 + 0.16 * sin(uTime * 1.6 + vWorld.y * 4.2 + vWorld.x * 1.8);",
     "  col += vec3(1.0, 0.46, 0.1) * vWarm * 0.78 * pulse;",
@@ -1401,6 +1590,7 @@
     this.dpr = 1;
     this.angle = 0;
     this.tilt = 0.11;
+    this.reveal = 1.1;
     this.distance = 20.8;
     this.fovY = (40 * Math.PI) / 180;
     this.tanHalf = Math.tan(this.fovY / 2);
@@ -1420,6 +1610,7 @@
     this.terrainProgram = null;
     this.trunkVao = null;
     this.ornamentVao = null;
+    this.trinketVao = null;
     this.glowVao = null;
     this.snowVao = null;
     this.terrainVao = null;
@@ -1511,11 +1702,14 @@
       this.terrainProgram = createProgram(gl, TERRAIN_VERTEX_SHADER, TERRAIN_FRAGMENT_SHADER);
       var trunkBuffers = this._createPointVao(gl, this.geometry.trunkData);
       var ornamentBuffers = this._createPointVao(gl, this.geometry.ornamentData);
+      var trinketBuffers = this._createPointVao(gl, this.geometry.trinketData);
       var glowBuffers = this._createPointVao(gl, this.geometry.glowData);
       this.trunkVao = trunkBuffers.vao;
       this.trunkVbo = trunkBuffers.vbo;
       this.ornamentVao = ornamentBuffers.vao;
       this.ornamentVbo = ornamentBuffers.vbo;
+      this.trinketVao = trinketBuffers.vao;
+      this.trinketVbo = trinketBuffers.vbo;
       this.glowVao = glowBuffers.vao;
       this.glowVbo = glowBuffers.vbo;
 
@@ -1551,6 +1745,7 @@
       this.uniforms.viewProj = gl.getUniformLocation(this.program, "uViewProj");
       this.uniforms.sizeScale = gl.getUniformLocation(this.program, "uSizeScale");
       this.uniforms.time = gl.getUniformLocation(this.program, "uTime");
+      this.uniforms.reveal = gl.getUniformLocation(this.program, "uReveal");
 
       // Foliage mesh uniforms
       this.foliageUniforms.viewProj = gl.getUniformLocation(this.foliageProgram, "uViewProj");
@@ -1666,6 +1861,42 @@
     };
   };
 
+  TreeRenderer.prototype.getStarScreen = function () {
+    return this.project(0, STAR_Y, 0);
+  };
+
+  TreeRenderer.prototype.hitStar = function (px, py) {
+    if (!this.viewProj) return false;
+    var p = this.getStarScreen();
+    var r = clamp(Math.min(this.w, this.h) * 0.059, 29, 55);
+    return Math.hypot(px - p.x, py - p.y) <= r * 1.32;
+  };
+
+  TreeRenderer.prototype.pickGift = function (px, py) {
+    if (!this.viewProj || !this.gifts.targets) return -1;
+    var best = -1;
+    var bestScore = Infinity;
+    for (var i = 0; i < this.gifts.targets.length; i++) {
+      var t = this.gifts.targets[i];
+      // Gifts on the far side are hidden by the trunk and canopy. Do not let
+      // a tap on a branch open one of them by accident.
+      var facing = t.x * Math.sin(this.angle) + t.z * Math.cos(this.angle);
+      if (facing <= 0) continue;
+      var c = this.project(t.x, (t.bottom + t.top) * 0.5, t.z);
+      if (c.depth <= 0.1) continue;
+      var rx = Math.max(t.width, t.depth, (t.top - t.bottom) * 0.55) * 0.6 * c.pixelsPerUnit;
+      var ry = Math.max((t.top - t.bottom) * 0.54, Math.min(t.width, t.depth) * 0.35) * c.pixelsPerUnit;
+      var dx = (px - c.x) / rx;
+      var dy = (py - c.y) / ry;
+      var score = dx * dx + dy * dy;
+      if (score <= 1 && score < bestScore) {
+        bestScore = score;
+        best = i;
+      }
+    }
+    return best;
+  };
+
   TreeRenderer.prototype._drawTerrain = function (gl, time, depthOnly) {
     gl.useProgram(this.terrainProgram);
     gl.bindVertexArray(this.terrainVao);
@@ -1709,6 +1940,7 @@
     gl.uniformMatrix4fv(this.uniforms.viewProj, false, this.viewProj);
     gl.uniform1f(this.uniforms.sizeScale, this.dpr * (this.h * 0.5) / this.tanHalf);
     gl.uniform1f(this.uniforms.time, time);
+    gl.uniform1f(this.uniforms.reveal, this.reveal);
     gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
     // The brown trunk is the only kind-0 sprite left. The canopy itself has
     // no green needle particle pass.
@@ -1720,6 +1952,11 @@
     gl.depthMask(false);
     gl.bindVertexArray(this.ornamentVao);
     gl.drawArrays(gl.POINTS, 0, this.geometry.ornamentCount);
+
+    // Tiny bells, snowflake jewels and ribbon bows share the ornament pass's
+    // soft depth-tested blending.
+    gl.bindVertexArray(this.trinketVao);
+    gl.drawArrays(gl.POINTS, 0, this.geometry.trinketCount);
 
     // Bulbs, frost sparkles and ground glints are additive light. Depth is
     // still tested against foliage, snow and ground, but never written.
@@ -1863,11 +2100,13 @@
     return {
       ok: this.ok,
       layerMode: this.layerMode,
+      reveal: this.reveal,
       renderer: this.renderer,
       reason: this.reason,
       pointCount:
         this.geometry.trunkCount +
         this.geometry.ornamentCount +
+        this.geometry.trinketCount +
         this.geometry.glowCount,
       foliagePointCount:
         this.geometry.ornamentCount + this.geometry.glowCount,
@@ -1895,6 +2134,7 @@
           triangles: this.foliage.snowTriangleCount,
           clusters: this.foliage.snowClusters,
         },
+        needleBlades: this.foliage.needleBlades,
       },
       gifts: {
         vertices: this.gifts.vertexCount,

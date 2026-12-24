@@ -3,6 +3,7 @@
 
   var C = window.Christmas;
   var clamp = C.clamp;
+  var lerp = C.lerp;
   var TAU = C.TAU;
   var mulberry32 = C.mulberry32;
 
@@ -48,6 +49,7 @@
     this.dpr = 1;
     this.rng = mulberry32(0x5a0f1a);
     this.reduced = C.prefersReducedMotion();
+    this.quality = 1;
   }
 
   Snowfall.prototype._makeFlake = function (atTop) {
@@ -107,7 +109,7 @@
     this.canvas.width = Math.round(w * dpr);
     this.canvas.height = Math.round(h * dpr);
     this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    var target = clamp(Math.round((w * h) / 6900), 74, 230);
+    var target = clamp(Math.round(((w * h) / 6900) * this.quality), this.quality < 1 ? 44 : 74, 230);
     if (this.flakes.length) {
       for (var i = 0; i < this.flakes.length; i++) {
         this.flakes[i].x = (this.flakes[i].x / oldW) * w;
@@ -187,7 +189,7 @@
   ];
   var GOLD = { main: [255, 201, 102], alt: [255, 233, 175] };
   var WHITE = [255, 243, 215];
-  var TYPES = ["peony", "chrysanthemum", "ring", "willow", "peony", "chrysanthemum", "ring", "strobe"];
+  var TYPES = ["peony", "chrysanthemum", "ring", "willow", "heart", "peony", "chrysanthemum", "ring", "strobe"];
 
   function Fireworks(canvas) {
     this.canvas = canvas;
@@ -206,6 +208,8 @@
     this.maxParticles = 1800;
     this.lastPalette = -1;
     this.hasResidue = false;
+    this.heartBursts = 0;
+    this.performance = 1;
   }
 
   Fireworks.prototype.clearCanvas = function () {
@@ -224,7 +228,9 @@
     this.canvas.width = Math.round(this.w * this.dpr);
     this.canvas.height = Math.round(this.h * this.dpr);
     this.quality = this.w < 640 ? 0.7 : 1;
+    if (this.performance) this.quality *= this.performance;
     this.maxParticles = this.w < 640 ? 1050 : 1800;
+    if (this.performance) this.maxParticles = Math.round(this.maxParticles * Math.max(0.62, this.performance));
     this.particles.length = 0;
     this.rockets.length = 0;
     this.flashes.length = 0;
@@ -406,10 +412,19 @@
     });
     this.launch(w * 0.72, h * 0.28, {
       type: "ring",
-      palette: PALETTES[2],
+      palette: GOLD,
       radius: big * 0.86,
       manual: true,
       delay: 0.38,
+    });
+    var portrait = w / h < 0.72;
+    this.launch(portrait ? w * 0.81 : w * 0.17, portrait ? h * 0.27 : h * 0.43, {
+      type: "heart",
+      palette: PALETTES[1],
+      radius: big * 0.9,
+      manual: true,
+      delay: 0.56,
+      countScale: 0.96,
     });
     this.autoTimer = Math.max(this.autoTimer, 1.6);
   };
@@ -549,6 +564,49 @@
         );
       }
       this._addCore(x, y, radius * 0.38, 11, 0.48, main);
+    } else if (type === "heart") {
+      var heartCount = Math.round(116 * scale);
+      var heartSpeed = radius * 1.9 / 17;
+      for (i = 0; i < heartCount; i++) {
+        var heartT = (i / heartCount) * TAU + (rng() - 0.5) * 0.018;
+        var heartX = 16 * Math.pow(Math.sin(heartT), 3);
+        var heartY = 13 * Math.cos(heartT) - 5 * Math.cos(2 * heartT) - 2 * Math.cos(3 * heartT) - Math.cos(4 * heartT);
+        var heartBoost = 0.94 + rng() * 0.11;
+        color = mixColor(main, alt, rng() < 0.45 ? rng() * 0.28 : 0.6 + rng() * 0.35);
+        add(
+          x,
+          y,
+          heartX * heartSpeed * heartBoost,
+          -heartY * heartSpeed * heartBoost,
+          1.7 + rng() * 0.6,
+          1.5 + rng() * 0.82,
+          color,
+          {
+            gravity: 18,
+            drag: 1.02,
+            twinkle: rng() < 0.16 ? 11 + rng() * 18 : 0,
+            twinkleFreq: 20 + rng() * 16,
+          }
+        );
+      }
+      var innerHeartCount = Math.round(34 * scale);
+      for (i = 0; i < innerHeartCount; i++) {
+        var innerT = (i / innerHeartCount) * TAU;
+        var innerX = 16 * Math.pow(Math.sin(innerT), 3);
+        var innerY = 13 * Math.cos(innerT) - 5 * Math.cos(2 * innerT) - 2 * Math.cos(3 * innerT) - Math.cos(4 * innerT);
+        add(
+          x,
+          y,
+          innerX * heartSpeed * 0.62,
+          -innerY * heartSpeed * 0.62,
+          1.2 + rng() * 0.35,
+          1.05 + rng() * 0.45,
+          mixColor(alt, WHITE, 0.38 + rng() * 0.4),
+          { gravity: 16, drag: 1.04, twinkle: 10 + rng() * 12 }
+        );
+      }
+      this._addCore(x, y, radius * 0.16, 10, 0.46, main);
+      this.heartBursts++;
     } else if (type === "willow") {
       var willowCount = Math.round(118 * scale * (0.9 + rng() * 0.22));
       for (i = 0; i < willowCount; i++) {
@@ -853,9 +911,335 @@
       autoLaunches: this.autoLaunches,
       mode: this.mode,
       nextAutoIn: this.autoTimer,
+      heartBursts: this.heartBursts,
     };
   };
 
+  // ---------------------------------------------------------------------------
+  // Magic layer: ambient gold dust, intro gathering and touch wish effects
+  // ---------------------------------------------------------------------------
+
+  function makeMoteSprite() {
+    var sprite = document.createElement("canvas");
+    sprite.width = 48;
+    sprite.height = 48;
+    var ctx = sprite.getContext("2d");
+    var g = ctx.createRadialGradient(24, 24, 0, 24, 24, 24);
+    g.addColorStop(0, "rgba(255,251,231,1)");
+    g.addColorStop(0.12, "rgba(255,231,168,0.98)");
+    g.addColorStop(0.34, "rgba(255,199,108,0.48)");
+    g.addColorStop(0.68, "rgba(238,153,63,0.1)");
+    g.addColorStop(1, "rgba(220,126,40,0)");
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, 48, 48);
+    return sprite;
+  }
+
+  function drawHeart(ctx, x, y, size, rotation) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(rotation || 0);
+    ctx.scale(size, size);
+    ctx.beginPath();
+    ctx.moveTo(0, 0.34);
+    ctx.bezierCurveTo(-0.54, -0.08, -0.57, -0.6, -0.25, -0.62);
+    ctx.bezierCurveTo(-0.09, -0.63, -0.02, -0.5, 0, -0.35);
+    ctx.bezierCurveTo(0.02, -0.5, 0.09, -0.63, 0.25, -0.62);
+    ctx.bezierCurveTo(0.57, -0.6, 0.54, -0.08, 0, 0.34);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+  }
+
+  function drawSpark(ctx, x, y, size, rotation) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(rotation || 0);
+    ctx.beginPath();
+    for (var i = 0; i < 8; i++) {
+      var a = (i / 8) * TAU;
+      var r = i % 2 === 0 ? size : size * 0.3;
+      if (i === 0) ctx.moveTo(Math.cos(a) * r, Math.sin(a) * r);
+      else ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r);
+    }
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+  }
+
+  function MagicLayer(canvas) {
+    this.canvas = canvas;
+    this.ctx = canvas.getContext("2d");
+    this.w = 0;
+    this.h = 0;
+    this.dpr = 1;
+    this.rng = mulberry32(0x51a7d057);
+    this.sprite = makeMoteSprite();
+    this.dust = [];
+    this.particles = [];
+    this.gather = null;
+    this.ambient = 1;
+    this.starWishes = 0;
+    this.giftSparkles = 0;
+    this.dustScale = 1;
+    this.reduced = false;
+  }
+
+  MagicLayer.prototype._makeDust = function (seeded) {
+    var r = this.rng;
+    return {
+      angle: (seeded ? r() : Math.random()) * TAU,
+      orbit: 0.38 + (seeded ? r() : Math.random()) * 0.86,
+      height: seeded ? r() : Math.random(),
+      rise: 0.012 + (seeded ? r() : Math.random()) * 0.028,
+      spin: (seeded ? r() : Math.random()) < 0.5 ? -1 : 1,
+      spinSpeed: 0.03 + (seeded ? r() : Math.random()) * 0.1,
+      size: 1.1 + (seeded ? r() : Math.random()) * 2.3,
+      phase: (seeded ? r() : Math.random()) * TAU,
+      twinkle: 0.9 + (seeded ? r() : Math.random()) * 2.1,
+      alpha: 0.22 + (seeded ? r() : Math.random()) * 0.42,
+    };
+  };
+
+  MagicLayer.prototype.resize = function (w, h, dpr) {
+    this.w = Math.max(1, w);
+    this.h = Math.max(1, h);
+    this.dpr = Math.min(dpr || 1, 1.5);
+    this.canvas.width = Math.round(this.w * this.dpr);
+    this.canvas.height = Math.round(this.h * this.dpr);
+    this.buildDust();
+  };
+
+  MagicLayer.prototype.setDustScale = function (scale) {
+    scale = clamp(scale, 0.25, 1);
+    if (Math.abs(scale - this.dustScale) < 0.01) return;
+    this.dustScale = scale;
+    this.buildDust();
+  };
+
+  MagicLayer.prototype.buildDust = function () {
+    var target = clamp(Math.round((this.w * this.h) / 14500), 28, 88);
+    target = Math.max(12, Math.round(target * this.dustScale));
+    this.dust.length = 0;
+    for (var i = 0; i < target; i++) this.dust.push(this._makeDust(true));
+  };
+
+  MagicLayer.prototype._addParticle = function (p) {
+    if (this.particles.length >= 220) return;
+    this.particles.push(p);
+  };
+
+  MagicLayer.prototype.starWish = function (x, y) {
+    this.starWishes++;
+    var i;
+    var a;
+    var s;
+    for (i = 0; i < 52; i++) {
+      a = Math.random() * TAU;
+      s = 54 + Math.random() * 180;
+      this._addParticle({
+        kind: "spark",
+        x: x,
+        y: y,
+        vx: Math.cos(a) * s,
+        vy: Math.sin(a) * s - 12,
+        age: 0,
+        life: 0.65 + Math.random() * 1.3,
+        size: 2 + Math.random() * 4.8,
+        drag: 2.15,
+        gravity: 18,
+        rotation: Math.random() * TAU,
+        vr: (Math.random() - 0.5) * 5,
+        color: Math.random() < 0.56 ? [255, 214, 138] : [255, 239, 190],
+      });
+    }
+    for (i = 0; i < 18; i++) {
+      a = Math.random() * TAU;
+      s = 18 + Math.random() * 54;
+      this._addParticle({
+        kind: "heart",
+        x: x + (Math.random() - 0.5) * 22,
+        y: y + (Math.random() - 0.5) * 16,
+        vx: Math.cos(a) * s,
+        vy: -22 - Math.random() * 64,
+        age: 0,
+        life: 1.8 + Math.random() * 1.55,
+        size: 7 + Math.random() * 10,
+        drag: 0.72,
+        gravity: -9,
+        rotation: (Math.random() - 0.5) * 0.42,
+        vr: (Math.random() - 0.5) * 0.65,
+        color: Math.random() < 0.55 ? [255, 149, 161] : [255, 198, 134],
+      });
+    }
+  };
+
+  MagicLayer.prototype.giftSparkle = function (x, y, palette) {
+    this.giftSparkles++;
+    var colors = palette || [[255, 222, 150], [255, 241, 207], [250, 178, 162]];
+    for (var i = 0; i < 28; i++) {
+      var a = Math.random() * TAU;
+      var s = 26 + Math.random() * 115;
+      this._addParticle({
+        kind: i % 3 === 0 ? "spark" : "dot",
+        x: x,
+        y: y,
+        vx: Math.cos(a) * s,
+        vy: Math.sin(a) * s - 16,
+        age: 0,
+        life: 0.5 + Math.random() * 0.95,
+        size: 1.5 + Math.random() * 3.3,
+        drag: 2.7,
+        gravity: 30,
+        rotation: Math.random() * TAU,
+        vr: (Math.random() - 0.5) * 4,
+        color: colors[i % colors.length],
+      });
+    }
+  };
+
+  MagicLayer.prototype.beginGather = function (targetX, targetY, duration) {
+    var r = this.rng;
+    var count = clamp(Math.round((this.w * this.h) / 12000), 38, 96);
+    var parts = [];
+    for (var i = 0; i < count; i++) {
+      var angle = r() * TAU;
+      var distance = Math.max(this.w, this.h) * (0.35 + r() * 0.42);
+      parts.push({
+        sx: targetX + Math.cos(angle) * distance,
+        sy: targetY + Math.sin(angle) * distance * 0.72,
+        delay: r() * duration * 0.32,
+        dur: duration * (0.5 + r() * 0.22),
+        size: 1.5 + r() * 3.2,
+        phase: r() * TAU,
+        arc: (r() - 0.5) * 2.9,
+        swirl: 10 + r() * 44,
+      });
+    }
+    this.gather = { age: 0, duration: duration, targetX: targetX, targetY: targetY, parts: parts };
+  };
+
+  MagicLayer.prototype.clearGather = function () {
+    this.gather = null;
+  };
+
+  MagicLayer.prototype.update = function (dt) {
+    var calm = this.reduced ? 0.2 : 1;
+    var i;
+    for (i = 0; i < this.dust.length; i++) {
+      var d = this.dust[i];
+      d.angle += d.spin * d.spinSpeed * dt * calm;
+      d.height += d.rise * dt * calm;
+      if (d.height > 1.04) {
+        d.height = -0.03;
+        d.angle = Math.random() * TAU;
+      }
+    }
+    if (this.gather) {
+      this.gather.age += dt * 1000;
+      if (this.gather.age > this.gather.duration + 140) this.gather = null;
+    }
+    for (i = this.particles.length - 1; i >= 0; i--) {
+      var p = this.particles[i];
+      p.age += dt;
+      if (p.age >= p.life) {
+        this.particles.splice(i, 1);
+        continue;
+      }
+      var drag = Math.exp(-p.drag * dt);
+      p.vx *= drag;
+      p.vy = p.vy * drag + p.gravity * dt;
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+      p.rotation += p.vr * dt;
+    }
+  };
+
+  MagicLayer.prototype.draw = function (time) {
+    var ctx = this.ctx;
+    var w = this.w;
+    var h = this.h;
+    var dpr = this.dpr;
+    var i;
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.globalCompositeOperation = "lighter";
+
+    // Gold dust rises in a loose, slowly turning helix around the tree.
+    var ambient = this.ambient * (this.reduced ? 0.6 : 1);
+    var rx = Math.min(w * 0.205, h * 0.285);
+    var bottom = h * 0.795;
+    var span = h * 0.62;
+    for (i = 0; i < this.dust.length; i++) {
+      var d = this.dust[i];
+      if (d.height < 0) continue;
+      var taper = 1 - 0.69 * Math.min(1, d.height);
+      var rr = rx * d.orbit * taper;
+      var x = w * 0.5 + Math.cos(d.angle) * rr;
+      var y = bottom - d.height * span + Math.sin(d.angle) * rr * 0.075;
+      var twinkle = 0.64 + 0.36 * Math.sin(time * d.twinkle + d.phase);
+      var alpha = d.alpha * twinkle * ambient * (1 - Math.max(0, d.height - 0.92) / 0.08);
+      if (alpha <= 0.01) continue;
+      var s = d.size * (0.72 + 0.44 * d.height) * 6.4;
+      ctx.globalAlpha = clamp(alpha, 0, 1);
+      ctx.drawImage(this.sprite, x - s * 0.5, y - s * 0.5, s, s);
+    }
+    ctx.globalAlpha = 1;
+
+    if (this.gather) {
+      var gathering = this.gather;
+      for (i = 0; i < gathering.parts.length; i++) {
+        var gp = gathering.parts[i];
+        var u = clamp((gathering.age - gp.delay) / gp.dur, 0, 1);
+        if (u <= 0 || u >= 1) continue;
+        var e = u * u * (3 - 2 * u);
+        var inv = 1 - e;
+        var wob = gp.phase + gathering.age * 0.0019;
+        var gx = lerp(gp.sx, gathering.targetX, e) + Math.cos(wob) * gp.swirl * inv + Math.sin(wob * 1.7) * gp.arc * 10 * inv;
+        var gy = lerp(gp.sy, gathering.targetY, e) + Math.sin(wob * 1.3) * gp.swirl * inv - gp.arc * 8 * inv;
+        var ga = Math.sin(Math.PI * u) * (0.55 + 0.32 * Math.sin(gp.phase + gathering.age * 0.01));
+        if (ga <= 0.01) continue;
+        var gs = gp.size * (1.25 - 0.55 * e) * 5.8;
+        ctx.globalAlpha = clamp(ga, 0, 1);
+        ctx.drawImage(this.sprite, gx - gs * 0.5, gy - gs * 0.5, gs, gs);
+      }
+      ctx.globalAlpha = 1;
+    }
+
+    for (i = 0; i < this.particles.length; i++) {
+      var p = this.particles[i];
+      var fade = Math.pow(1 - p.age / p.life, 1.1);
+      var col = p.color;
+      if (p.kind === "heart") {
+        ctx.globalAlpha = clamp(fade * 0.9, 0, 1);
+        ctx.fillStyle = "rgb(" + col[0] + "," + col[1] + "," + col[2] + ")";
+        drawHeart(ctx, p.x, p.y, p.size, p.rotation);
+      } else if (p.kind === "spark") {
+        ctx.globalAlpha = clamp(fade, 0, 1);
+        ctx.fillStyle = "rgb(" + col[0] + "," + col[1] + "," + col[2] + ")";
+        drawSpark(ctx, p.x, p.y, p.size * (0.6 + fade * 0.6), p.rotation);
+      } else {
+        var ds = p.size * (0.6 + fade * 0.7) * 5.2;
+        ctx.globalAlpha = clamp(fade, 0, 1);
+        ctx.drawImage(this.sprite, p.x - ds * 0.5, p.y - ds * 0.5, ds, ds);
+      }
+    }
+    ctx.globalAlpha = 1;
+    ctx.globalCompositeOperation = "source-over";
+  };
+
+  MagicLayer.prototype.getDebugInfo = function () {
+    return {
+      dust: this.dust.length,
+      particles: this.particles.length,
+      gatherActive: !!this.gather,
+      starWishes: this.starWishes,
+      giftSparkles: this.giftSparkles,
+    };
+  };
+
+  C.MagicLayer = MagicLayer;
   C.Snowfall = Snowfall;
   C.Fireworks = Fireworks;
 })();

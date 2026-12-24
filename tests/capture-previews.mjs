@@ -46,17 +46,18 @@ async function captureDesktop() {
 
     await page.evaluate(() => document.querySelector("#enterBtn").click());
     await page.waitForFunction(() => window.__christmas.getState().cardHidden, null, { timeout: 4000 });
+    await page.evaluate(() => window.__christmas.skipIntro());
     await page.waitForTimeout(1300);
     await snap(page, "tree-desktop.jpg");
 
-    await page.evaluate(() => {
+    await page.evaluate(async () => {
       window.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true, cancelable: true }));
     });
     await page.waitForFunction(() => window.__christmas.getState().direction === "右侧", null, { timeout: 2500 });
     await page.waitForTimeout(700);
     await snap(page, "tree-side-desktop.jpg");
 
-    await page.evaluate(() => {
+    await page.evaluate(async () => {
       const world = document.querySelector("#world");
       world.dispatchEvent(
         new PointerEvent("pointerdown", {
@@ -80,6 +81,7 @@ async function captureDesktop() {
           clientY: 492,
         })
       );
+      await new Promise((resolve) => setTimeout(resolve, 180));
       window.dispatchEvent(
         new PointerEvent("pointerup", {
           bubbles: true,
@@ -129,10 +131,11 @@ async function captureMobile() {
 
     await page.evaluate(() => document.querySelector("#enterBtn").click());
     await page.waitForFunction(() => window.__christmas.getState().cardHidden, null, { timeout: 4000 });
+    await page.evaluate(() => window.__christmas.skipIntro());
     await page.waitForTimeout(1300);
     await snap(page, "tree-mobile.jpg");
 
-    await page.evaluate(() => {
+    await page.evaluate(async () => {
       const world = document.querySelector("#world");
       world.dispatchEvent(
         new PointerEvent("pointerdown", {
@@ -158,6 +161,7 @@ async function captureMobile() {
           clientY: 520,
         })
       );
+      await new Promise((resolve) => setTimeout(resolve, 180));
       window.dispatchEvent(
         new PointerEvent("pointerup", {
           bubbles: true,

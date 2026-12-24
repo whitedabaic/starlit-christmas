@@ -39,7 +39,9 @@
     this.timer = null;
     this.cursorBeat = 0;
     this.nextBeatTime = 0;
-    this.beatSec = 60 / 112;
+    // Jingle Bells at a natural, lightly skipping music-box pace.
+    this.tempoBpm = 132;
+    this.beatSec = 60 / this.tempoBpm;
     this.totalBeats = 64;
     this.scheduledNotes = 0;
     this.events = this._buildTimeline();
@@ -129,15 +131,19 @@
     }
   };
 
-  MusicBox.prototype._chime = function (midi, when, accent) {
+  MusicBox.prototype._chime = function (midi, when, accent, beats) {
     var ctx = this.ctx;
     var freq = 440 * Math.pow(2, (midi - 69) / 12);
     var out = ctx.createGain();
     out.connect(this.chimeBus);
     var peak = 0.15 * (accent || 1);
+    // Let short notes breathe before the next bell instead of smearing every
+    // note under the old two-and-a-half-second tail. Longer notes keep the
+    // full ring.
+    var tail = Math.min(2.45, Math.max(0.9, beats * this.beatSec * 1.7 + 0.34));
     out.gain.setValueAtTime(0.0001, when);
     out.gain.exponentialRampToValueAtTime(peak, when + 0.009);
-    out.gain.exponentialRampToValueAtTime(0.0001, when + 2.45);
+    out.gain.exponentialRampToValueAtTime(0.0001, when + tail);
 
     var partials = [
       [1, 1.06],
@@ -154,7 +160,7 @@
       osc.connect(g);
       g.connect(out);
       osc.start(when);
-      osc.stop(when + 2.5);
+      osc.stop(when + tail + 0.05);
     }
     this.scheduledNotes++;
   };
@@ -205,7 +211,7 @@
       for (var i = 0; i < events.length; i++) {
         var ev = events[i];
         if (ev.kind === "chime") {
-          this._chime(ev.midi, this.nextBeatTime, ev.beats >= 2 ? 1.0 : 0.84);
+          this._chime(ev.midi, this.nextBeatTime, ev.beats >= 2 ? 1.0 : 0.84, ev.beats);
         } else if (ev.kind === "chord") {
           this._pad(ev.chord, this.nextBeatTime, ev.beats);
         } else if (ev.kind === "bass") {
@@ -269,6 +275,8 @@
       enabled: this.enabled,
       contextState: this.ctx ? this.ctx.state : "uninitialized",
       scheduledNotes: this.scheduledNotes,
+      tempoBpm: this.tempoBpm,
+      beatSec: this.beatSec,
     };
   };
 

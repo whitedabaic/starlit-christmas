@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#061923">
-  <meta name="description" content="星愿之夜：先收下一张会放烟花的圣诞贺卡，再滑动屏幕，360° 环顾雪夜里发光的圣诞树。">
+  <meta name="description" content="星愿之夜：收下圣诞贺卡，看金粉与灯火点亮雪夜圣诞树；滑动环顾、轻点星星许愿，拆开一份专属祝福。">
   <title>高咏琪，圣诞快乐 · 星愿之夜</title>
   <link rel="icon" href="./favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="./styles.css">
@@ -23,6 +23,7 @@
     <canvas id="overlay" aria-hidden="true"></canvas>
     <canvas id="snow" class="layer" aria-hidden="true"></canvas>
     <div class="vignette" aria-hidden="true"></div>
+    <canvas id="magic" aria-hidden="true"></canvas>
     <p id="webglFallback" class="webgl-fallback" role="status" hidden>
       当前浏览器没有开启 3D 绘图，圣诞树暂时无法显示。雪景、烟花和贺卡仍可正常使用；换用新版 Edge、Chrome 或 Safari 打开即可看到圣诞树。
     </p>
@@ -70,6 +71,26 @@
       <p class="scene-wish">愿所有美好<br><span>如约而至</span></p>
       <p class="scene-sub">MERRY CHRISTMAS · 2026</p>
     </section>
+
+    <p class="scene-footnote" aria-hidden="true">愿所有美好，如约而至</p>
+
+    <p id="fireworkWish" class="firework-wish" aria-live="polite"><span data-name>高咏琪</span>，圣诞快乐</p>
+
+    <aside id="giftNote" class="gift-note" role="status" aria-live="polite" aria-hidden="true">
+      <div class="gift-open" aria-hidden="true">
+        <span class="gift-open-glow"></span>
+        <span class="gift-open-box"></span>
+        <span class="gift-open-lid"></span>
+        <span class="gift-open-bow"></span>
+      </div>
+      <div class="gift-note-copy">
+        <span class="gift-note-kicker">A LITTLE GIFT FOR YOU</span>
+        <p id="giftNoteText"></p>
+      </div>
+      <button id="giftNoteClose" class="gift-note-close" type="button" aria-label="收起礼物祝福">×</button>
+    </aside>
+
+    <button id="introSkip" class="intro-skip" type="button" hidden>轻触跳过开场</button>
 
     <p class="side-note scene-ui" aria-hidden="true">今夜有雪 · 宜许愿</p>
 

@@ -57,6 +57,113 @@
     ctx.restore();
   }
 
+  function drawRidge(ctx, w, h, baseY, amplitude, phase, topColor, bottomColor, snowLine) {
+    var points = [];
+    var steps = Math.max(48, Math.round(w / 14));
+    ctx.save();
+    if ("filter" in ctx) ctx.filter = "blur(" + Math.max(0.8, h * 0.0018) + "px)";
+    var gradient = ctx.createLinearGradient(0, baseY - amplitude, 0, baseY + h * 0.1);
+    gradient.addColorStop(0, topColor);
+    gradient.addColorStop(0.55, topColor);
+    gradient.addColorStop(1, bottomColor);
+    ctx.fillStyle = gradient;
+    ctx.beginPath();
+    ctx.moveTo(-20, baseY);
+    for (var i = 0; i <= steps; i++) {
+      var u = i / steps;
+      var v =
+        0.22 +
+        0.38 * (1 - Math.abs(Math.sin(u * 8.8 + phase))) +
+        0.23 * (1 - Math.abs(Math.sin(u * 18.3 + phase * 1.8))) +
+        0.1 * (1 - Math.abs(Math.sin(u * 34.1 + phase * 0.7))) +
+        0.06 * Math.sin(u * 46 + phase * 2.2);
+      var y = baseY - amplitude * clamp(v, 0.04, 1.03);
+      points.push([u * w, y]);
+      ctx.lineTo(u * w, y);
+    }
+    ctx.lineTo(w, baseY + h * 0.1);
+    ctx.lineTo(0, baseY + h * 0.1);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+
+    if (snowLine) {
+      ctx.save();
+      if ("filter" in ctx) ctx.filter = "blur(1px)";
+      ctx.strokeStyle = snowLine;
+      ctx.lineWidth = Math.max(0.8, h * 0.0014);
+      ctx.beginPath();
+      for (var j = 0; j < points.length; j++) {
+        if (j === 0) ctx.moveTo(points[j][0], points[j][1]);
+        else ctx.lineTo(points[j][0], points[j][1]);
+      }
+      ctx.stroke();
+      ctx.restore();
+    }
+  }
+
+  function drawPineSilhouette(ctx, x, baseY, height, color) {
+    ctx.fillStyle = color;
+    ctx.beginPath();
+    for (var j = 0; j < 4; j++) {
+      var top = baseY - height + height * j * 0.18;
+      var bottom = baseY - height * (0.66 - j * 0.22);
+      var half = height * (0.082 + j * 0.057);
+      ctx.moveTo(x, top);
+      ctx.lineTo(x - half, bottom);
+      ctx.lineTo(x + half, bottom);
+      ctx.closePath();
+    }
+    ctx.fillRect(x - height * 0.032, baseY - height * 0.24, height * 0.064, height * 0.24);
+    ctx.fill();
+  }
+
+  function buildDistantLandscape(ctx, w, h) {
+    drawRidge(
+      ctx,
+      w,
+      h,
+      h * 0.438,
+      h * 0.125,
+      2.1,
+      "rgba(74,105,130,0.38)",
+      "rgba(19,47,66,0.82)",
+      "rgba(191,216,230,0.21)"
+    );
+    drawRidge(
+      ctx,
+      w,
+      h,
+      h * 0.452,
+      h * 0.08,
+      5.4,
+      "rgba(24,55,77,0.78)",
+      "rgba(9,30,45,0.94)",
+      "rgba(153,190,210,0.13)"
+    );
+
+    var rng = mulberry32(0x51a0f0e5);
+    var haze = "rgba(8,29,41,";
+    ctx.save();
+    if ("filter" in ctx) ctx.filter = "blur(" + (w < 700 ? 1.1 : 1.8) + "px)";
+    var farCount = Math.max(10, Math.round(w / 54));
+    for (var i = 0; i < farCount; i++) {
+      var fx = (i + 0.22 + rng() * 0.56) * (w / farCount);
+      var fh = h * (0.036 + rng() * 0.04);
+      var edgeWeight = Math.abs(fx / w - 0.5) * 2;
+      drawPineSilhouette(ctx, fx, h * 0.392, fh, haze + (0.3 + edgeWeight * 0.22).toFixed(2) + ")");
+    }
+    if ("filter" in ctx) ctx.filter = "blur(" + (w < 700 ? 2 : 3.1) + "px)";
+    var nearCount = Math.max(6, Math.round(w / 124));
+    for (var j = 0; j < nearCount; j++) {
+      var nx = (j + 0.16 + rng() * 0.68) * (w / nearCount);
+      var nh = h * (0.06 + rng() * 0.045);
+      var nearWeight = Math.abs(nx / w - 0.5) * 2;
+      drawPineSilhouette(ctx, nx, h * 0.414, nh, haze + (0.42 + nearWeight * 0.28).toFixed(2) + ")");
+    }
+    ctx.restore();
+  }
+
   function Backdrop(canvas) {
     this.canvas = canvas;
     this.ctx = canvas.getContext("2d");
@@ -153,6 +260,7 @@
       ["rgba(118,113,214,0.115)", "rgba(79,96,180,0.035)"],
       3.25
     );
+    buildDistantLandscape(ctx, w, h);
 
     // Sparse, fine winter stars. Density is higher toward the zenith.
     this.stars = [];
@@ -165,7 +273,7 @@
     ];
     for (var i = 0; i < starCount; i++) {
       var sx = rng() * w;
-      var sy = Math.pow(rng(), 1.25) * h * 0.67 + h * 0.01;
+      var sy = Math.pow(rng(), 1.25) * h * 0.27 + h * 0.01;
       var sr = 0.32 + Math.pow(rng(), 3.5) * 1.35;
       this.stars.push({
         x: sx,
