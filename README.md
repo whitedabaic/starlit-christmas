@@ -53,7 +53,36 @@ js/
   main.js                  贺卡状态、改名字、环顾交互与渲染循环
 preview/                   由无头浏览器截取的预览图
 tests/                     Playwright 验收和预览图生成脚本
+scripts/
+  build-pages.mjs          整理 Cloudflare Pages 发布目录 dist/
 ```
+
+## 部署到 Cloudflare Pages
+
+Cloudflare Pages 可以直接上传静态文件，不需要买云服务器，也不需要准备 Node 服务。本页面只有 9 个静态文件，不需要构建框架。
+
+### 方式一：直接上传（最快）
+
+1. 在项目里运行 `pnpm pack:pages`，会生成只包含网页成品的 `dist/` 目录。也可以使用已经打好的 `release/starlit-christmas-cloudflare-pages.zip`。
+2. 登录 [Cloudflare Dashboard](https://dash.cloudflare.com/)，进入 **Workers & Pages → Create application → Pages**，选择 **Direct Upload / Drag and drop your files**。
+3. 填一个项目名（例如 `starlit-christmas`），把整个 `dist/` 文件夹或压缩包拖进去，点 **Deploy site**。
+4. 部署完成后会得到一个 `https://<项目名>.pages.dev` 的 HTTPS 地址。以后更新页面时，进入项目点 **Create a new deployment** 再上传一次即可。
+
+注意要上传 `dist/`，不要上传整个项目目录；里面的 `tests/`、`node_modules/` 等不是网页需要的文件。直接上传项目以后不能再改成 Git 自动部署，如果需要自动部署请用方式二。
+
+### 方式二：连接 Git 自动部署
+
+1. 把本仓库推送到 GitHub 或 GitLab。
+2. 在 Cloudflare Pages 里选择 **Connect to Git**，选中这个仓库。
+3. 构建设置填写：Framework preset 选 **None**，Build command 填 `node scripts/build-pages.mjs`，Build output directory 填 `dist`。
+4. 保存并部署。以后每次推送到生产分支，Cloudflare 会自动重新构建发布。
+
+### 自定义域名与额度
+
+- 默认的 `*.pages.dev` 已经自带 HTTPS。绑定自己的域名：进入 Pages 项目 → **Custom domains** → 添加域名。域名如果托管在 Cloudflare，DNS 和 HTTPS 会自动配好；如果不在，按提示添加 CNAME。
+- 免费版单次构建最长 20 分钟、每月 500 次构建、每个站点最多 20,000 个文件、单个文件最大 25 MiB；拖拽上传最多 1,000 个文件。本项目只有 9 个文件，压缩包约 41 KB，额度完全够用。
+- 如果主要给中国大陆的朋友访问，`pages.dev` 的访问速度可能不稳定；建议绑定自己的域名测试实际访问效果，必要时改用国内静态托管或云服务器。
+- 官方说明：[Direct Upload](https://developers.cloudflare.com/pages/get-started/direct-upload/) · [Limits](https://developers.cloudflare.com/pages/platform/limits/)
 
 ## 本地验收
 

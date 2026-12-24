@@ -6,7 +6,8 @@
   "type": "module",
   "scripts": {
     "test": "node tests/smoke.mjs",
-    "preview": "node tests/capture-previews.mjs"
+    "preview": "node tests/capture-previews.mjs",
+    "pack:pages": "node scripts/build-pages.mjs"
   },
   "devDependencies": {
     "playwright-core": "^1.55.0"
