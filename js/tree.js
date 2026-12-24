@@ -353,12 +353,14 @@
 
         var lcolor;
         var pick = rng();
-        if (pick < 0.76) lcolor = [255, 207, 120];
-        else if (pick < 0.9) lcolor = [255, 238, 194];
-        else lcolor = [255, 132, 122];
+        if (pick < 0.74) lcolor = [255, 190, 86];
+        else if (pick < 0.9) lcolor = [255, 229, 165];
+        else lcolor = [255, 118, 104];
 
         var big = li % 4 === 0;
-        var lsize = big ? 0.18 + rng() * 0.058 : 0.11 + rng() * 0.045;
+        // Large soft sprites around a tiny bright core: the overlapping halos
+        // join into one continuous ribbon of warm light along each helix.
+        var lsize = big ? 0.3 + rng() * 0.075 : 0.19 + rng() * 0.055;
         add(lx, ly2, lz, lcolor, lsize, rng() * TAU, 1);
       }
     }
@@ -653,12 +655,12 @@
     "    outColor = vec4(col * alphaMask, alphaMask);",
     "    return;",
     "  } else if (vKind < 1.5) {",
-    "    float pulse = 0.78 + 0.22 * sin(uTime * 1.65 + vPhase);",
-    "    float spark = 0.88 + 0.12 * sin(uTime * 4.7 + vPhase * 1.9);",
-    "    float bulbCore = exp(-d * d * 26.0);",
-    "    float halo = pow(disk, 2.6);",
-    "    col = vColor * (bulbCore * 1.45 + halo * 0.6) * pulse * spark;",
-    "    col += vec3(1.0, 0.93, 0.78) * bulbCore * bulbCore * 0.34;",
+    "    float pulse = 0.8 + 0.2 * sin(uTime * 1.65 + vPhase);",
+    "    float spark = 0.86 + 0.14 * sin(uTime * 4.7 + vPhase * 1.9);",
+    "    float bulbCore = exp(-d * d * 30.0);",
+    "    float halo = pow(disk, 2.25) * 0.94 + pow(disk, 1.15) * 0.28;",
+    "    col = vColor * (bulbCore * 2.25 + halo) * pulse * spark;",
+    "    col += vec3(1.0, 0.86, 0.6) * bulbCore * bulbCore * 0.78;",
     "  } else if (vKind < 2.5) {",
     "    float twinkle = 0.56 + 0.44 * sin(uTime * 1.6 + vPhase);",
     "    float frostCore = exp(-d * d * 18.0);",
@@ -737,8 +739,8 @@
     "  // Clean, cool rims on the sculpted snow crests.",
     "  lit += vec3(0.56, 0.60, 0.63) * pow(max(1.0 - N.y, 0.0), 0.65) * 0.30;",
     "  // Warm spill from the lights on the tree.",
-    "  float warm = exp(-r * r / 20.0);",
-    "  lit += vec3(1.0, 0.58, 0.27) * warm * (0.15 + 0.025 * sin(uTime * 1.35 + r * 0.85));",
+    "  float warm = exp(-r * r / 24.0);",
+    "  lit += vec3(1.0, 0.56, 0.24) * warm * (0.225 + 0.035 * sin(uTime * 1.35 + r * 0.85));",
     "  // A soft, cold shadow in the wind-sheltered hollow under the canopy.",
     "  float canopy = 1.0 - smoothstep(1.4, 4.4, r);",
     "  lit *= 1.0 - canopy * 0.25;",
