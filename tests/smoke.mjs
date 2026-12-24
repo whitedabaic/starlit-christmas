@@ -132,10 +132,13 @@ async function runDesktop() {
       };
     });
 
-    await step("desktop: 初始弹出贺卡、默认祝福对象为高咏琪、其余场景不可聚焦", async () => {
+    await step("desktop: 初始弹出贺卡、默认祝福对象为高咏琪、音乐默认开启、其余场景不可聚焦", async () => {
       const s = await state(page);
       assert.equal(s.cardOpen, true);
       assert.equal(s.name, "高咏琪");
+      assert.equal(s.musicOn, true);
+      assert.equal(s.music.enabled, false);
+      assert.equal(s.music.contextState, "uninitialized");
       assert.equal(s.sceneReady, false);
       assert.equal(s.cardHidden, false);
       assert.equal(s.snowCount >= 150, true, `snow=${s.snowCount}`);
@@ -160,6 +163,9 @@ async function runDesktop() {
           worldInert: document.querySelector("#world").inert,
           worldLabel: document.querySelector("#tree").getAttribute("aria-label"),
           dialogRole: document.querySelector("#greetingLayer").getAttribute("role"),
+          musicPressed: document.querySelector("#musicBtn").getAttribute("aria-pressed"),
+          musicLabel: document.querySelector("#musicBtn").getAttribute("aria-label"),
+          musicClass: document.querySelector("#musicBtn").className,
         };
       });
       assert.equal(ui.visible, true);
@@ -174,6 +180,9 @@ async function runDesktop() {
       assert.equal(ui.worldInert, true);
       assert.equal(ui.dialogRole, "dialog");
       assert.ok(ui.worldLabel.length > 0);
+      assert.equal(ui.musicPressed, "true");
+      assert.equal(ui.musicLabel, "关闭八音盒音乐");
+      assert.ok(ui.musicClass.includes("is-on"));
     });
 
     await step("desktop: 开场烟花持续在天空中升起并绽放", async () => {
@@ -191,6 +200,26 @@ async function runDesktop() {
         document.querySelector(".card-wish").dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true }));
       });
       assert.equal((await state(page)).cardOpen, true);
+      await page.waitForTimeout(120);
+      let musicAfterGesture = await state(page);
+      assert.equal(musicAfterGesture.musicOn, true);
+      assert.equal(musicAfterGesture.music.enabled, true);
+      assert.ok(musicAfterGesture.music.scheduledNotes > 0);
+      let musicUi = await page.evaluate(() => {
+        const button = document.querySelector("#musicBtn");
+        return {
+          pressed: button.getAttribute("aria-pressed"),
+          label: button.getAttribute("aria-label"),
+          cls: button.className,
+        };
+      });
+      assert.equal(musicUi.pressed, "true");
+      assert.equal(musicUi.label, "关闭八音盒音乐");
+      assert.ok(musicUi.cls.includes("is-on") && musicUi.cls.includes("is-playing"));
+      metrics.desktop.music = {
+        contextState: musicAfterGesture.music.contextState,
+        scheduledNotes: musicAfterGesture.music.scheduledNotes,
+      };
 
       const info = await page.evaluate(() => {
         const name = document.querySelector("#cardName");
@@ -244,6 +273,9 @@ async function runDesktop() {
       const s = await state(page);
       assert.equal(s.cardOpen, true);
       assert.equal(s.name, "高咏琪");
+      assert.equal(s.musicOn, true);
+      assert.equal(s.music.enabled, false);
+      assert.equal(s.music.contextState, "uninitialized");
       const restored = await page.evaluate(() => document.querySelector("#cardName").textContent);
       assert.equal(restored, "高咏琪");
       await page.evaluate(() => localStorage.removeItem("starlit-christmas.name"));
@@ -419,24 +451,29 @@ async function runDesktop() {
       assert.equal(after.fireworks.manualLaunches, before.fireworks.manualLaunches + 1);
 
       before = after;
+      assert.equal(after.musicOn, true);
+      assert.equal(after.music.enabled, true);
+      const notesBeforeToggle = after.music.scheduledNotes;
+      await page.evaluate(() => {
+        window.dispatchEvent(new KeyboardEvent("keydown", { key: "m", bubbles: true, cancelable: true }));
+      });
+      await page.waitForTimeout(150);
+      after = await state(page);
+      assert.equal(after.musicOn, false);
+      assert.equal(after.music.enabled, false);
+      assert.equal(await page.evaluate(() => document.querySelector("#musicBtn").getAttribute("aria-pressed")), "false");
+      assert.equal(await page.evaluate(() => document.querySelector("#musicBtn").getAttribute("aria-label")), "开启八音盒音乐");
+
       await page.evaluate(() => {
         window.dispatchEvent(new KeyboardEvent("keydown", { key: "m", bubbles: true, cancelable: true }));
       });
       await page.waitForTimeout(250);
       after = await state(page);
       assert.equal(after.musicOn, true);
-      assert.equal(after.music.scheduledNotes > 0, true);
-      const pressed = await page.evaluate(() => document.querySelector("#musicBtn").getAttribute("aria-pressed"));
-      assert.equal(pressed, "true");
-      metrics.desktop.music = { contextState: after.music.contextState, scheduledNotes: after.music.scheduledNotes };
-
-      await page.evaluate(() => {
-        window.dispatchEvent(new KeyboardEvent("keydown", { key: "m", bubbles: true, cancelable: true }));
-      });
-      await page.waitForTimeout(120);
-      after = await state(page);
-      assert.equal(after.musicOn, false);
-      assert.equal(await page.evaluate(() => document.querySelector("#musicBtn").getAttribute("aria-pressed")), "false");
+      assert.equal(after.music.enabled, true);
+      assert.ok(after.music.scheduledNotes > notesBeforeToggle);
+      assert.equal(await page.evaluate(() => document.querySelector("#musicBtn").getAttribute("aria-pressed")), "true");
+      assert.equal(await page.evaluate(() => document.querySelector("#musicBtn").getAttribute("aria-label")), "关闭八音盒音乐");
     });
 
     await step("desktop: 可重看贺卡，Esc 与贺卡内按钮都能关闭", async () => {
@@ -545,6 +582,8 @@ async function runMobile() {
       assert.ok(info.heading.includes("高咏琪") && info.heading.includes("圣诞快乐"));
       let s = await state(page);
       assert.equal(s.webgl.ok, true);
+      assert.equal(s.musicOn, true);
+      assert.equal(await page.evaluate(() => document.querySelector("#musicBtn").getAttribute("aria-pressed")), "true");
       assert.equal(/swiftshader|llvmpipe|software/i.test(s.webgl.renderer), false);
       metrics.mobile = { viewport: s.viewport, renderer: s.webgl.renderer, points: s.webgl.pointCount };
     });
@@ -651,15 +690,18 @@ async function runMobile() {
       assert.equal(after.fireworks.manualLaunches, before.fireworks.manualLaunches + 1);
 
       await clickElement(page, "#musicBtn");
+      await page.waitForTimeout(150);
+      after = await state(page);
+      assert.equal(after.musicOn, false);
+      assert.equal(after.music.enabled, false);
+      assert.equal(await page.evaluate(() => document.querySelector("#musicBtn").getAttribute("aria-pressed")), "false");
+      await clickElement(page, "#musicBtn");
       await page.waitForTimeout(260);
       after = await state(page);
       assert.equal(after.musicOn, true);
+      assert.equal(after.music.enabled, true);
       assert.ok(after.music.scheduledNotes > 0);
       assert.equal(await page.evaluate(() => document.querySelector("#musicBtn").getAttribute("aria-pressed")), "true");
-      await clickElement(page, "#musicBtn");
-      await page.waitForTimeout(120);
-      after = await state(page);
-      assert.equal(after.musicOn, false);
     });
 
     await step("mobile: 高分屏下稳定渲染，无控制台错误或外链请求", async () => {

@@ -36,6 +36,7 @@
     cardOpen: true,
     closing: false,
     name: "高咏琪",
+    musicOn: true,
     angle: 0,
     targetAngle: 0,
     tilt: 0.11,
@@ -183,29 +184,67 @@
   // ---------------------------------------------------------------------------
 
   function syncMusicButton() {
-    var on = !!music.enabled;
+    var on = !!state.musicOn;
     musicBtn.classList.toggle("is-on", on);
-    musicBtn.classList.toggle("is-playing", on);
+    musicBtn.classList.toggle("is-playing", on && !!music.enabled);
     musicBtn.setAttribute("aria-pressed", on ? "true" : "false");
     musicBtn.setAttribute("aria-label", on ? "关闭八音盒音乐" : "开启八音盒音乐");
     musicBtn.title = on ? "关闭八音盒音乐" : "开启八音盒音乐";
   }
 
   function toggleMusic() {
-    if (music.enabled) {
+    if (state.musicOn) {
+      state.musicOn = false;
       music.stop();
-    } else {
-      var started = music.start();
-      if (!started) {
-        liveRegion.textContent = "当前浏览器不支持八音盒音乐。";
-        return;
-      }
-      liveRegion.textContent = "八音盒音乐已开启。";
+      liveRegion.textContent = "八音盒音乐已关闭。";
+      syncMusicButton();
+      return;
     }
+    state.musicOn = true;
+    var started = music.start();
+    if (!started) {
+      state.musicOn = false;
+      liveRegion.textContent = "当前浏览器不支持八音盒音乐。";
+      syncMusicButton();
+      return;
+    }
+    liveRegion.textContent = "八音盒音乐已开启。";
     syncMusicButton();
   }
 
   musicBtn.addEventListener("click", toggleMusic);
+
+  // Music is on by default. Browsers only allow audio to begin after the first
+  // user gesture, so arm it now and start it on the first tap, click or key.
+  var musicUnlockEvents = ["pointerdown", "keydown", "click", "touchstart"];
+  var musicUnlocked = false;
+
+  function removeMusicUnlockListeners() {
+    for (var i = 0; i < musicUnlockEvents.length; i++) {
+      window.removeEventListener(musicUnlockEvents[i], unlockDefaultMusic, true);
+    }
+  }
+
+  function unlockDefaultMusic() {
+    if (musicUnlocked) return;
+    musicUnlocked = true;
+    removeMusicUnlockListeners();
+    if (!state.musicOn || music.enabled) return;
+    if (music.start()) {
+      syncMusicButton();
+      liveRegion.textContent = "八音盒音乐已开启。";
+    } else {
+      state.musicOn = false;
+      syncMusicButton();
+      liveRegion.textContent = "当前浏览器不支持八音盒音乐。";
+    }
+  }
+
+  function installMusicUnlockListeners() {
+    for (var i = 0; i < musicUnlockEvents.length; i++) {
+      window.addEventListener(musicUnlockEvents[i], unlockDefaultMusic, true);
+    }
+  }
 
   fireworkBtn.addEventListener("click", function () {
     fireworks.finale();
@@ -467,6 +506,7 @@
   fireworks.setMode("card");
   greetingLayer.inert = false;
   syncMusicButton();
+  installMusicUnlockListeners();
   applyResize();
   fireworks.welcome();
 
@@ -492,7 +532,7 @@
         directionEnglish: DIRECTIONS[state.directionIndex].en,
         directionIndex: state.directionIndex,
         autoRotating: state.autoRotating,
-        musicOn: !!music.enabled,
+        musicOn: !!state.musicOn,
         music: music.getDebugInfo(),
         webgl: tree.getDebugInfo(),
         fireworks: fireworks.getDebugInfo(),
