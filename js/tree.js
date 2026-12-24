@@ -778,6 +778,8 @@
     var stackCount = 0;
     var bowCount = 0;
     var maxStackDepth = 0;
+    var tiltedBoxes = 0;
+    var maxTilt = 0;
     var maxTopY = 0;
     var maxStackHeight = 0;
     var maxExtent = 0;
@@ -819,43 +821,62 @@
       }
     }
 
-    function addBlock(cx, cz, bottomY, w, d, h, yaw, color, shade) {
-      var cs = Math.cos(yaw);
-      var sn = Math.sin(yaw);
+    function makeFrame(box) {
+      var cy = Math.cos(box.yaw || 0);
+      var sy = Math.sin(box.yaw || 0);
+      var cx = Math.cos(box.tiltX || 0);
+      var sx = Math.sin(box.tiltX || 0);
+      var cz = Math.cos(box.tiltZ || 0);
+      var sz = Math.sin(box.tiltZ || 0);
+      return {
+        P: function (lx, ly, lz) {
+          var x1 = lx * cz - ly * sz;
+          var y1 = lx * sz + ly * cz;
+          var y2 = y1 * cx - lz * sx;
+          var z2 = y1 * sx + lz * cx;
+          return [box.x + x1 * cy - z2 * sy, box.y + y2, box.z + x1 * sy + z2 * cy];
+        },
+        N: function (nx, ny, nz) {
+          var x1 = nx * cz - ny * sz;
+          var y1 = nx * sz + ny * cz;
+          var y2 = y1 * cx - nz * sx;
+          var z2 = y1 * sx + nz * cx;
+          return [x1 * cy - z2 * sy, y2, x1 * sy + z2 * cy];
+        },
+      };
+    }
+
+    function addBlock(frame, w, d, h, color, shade, baseY) {
+      baseY = baseY || 0;
       var hw = w * 0.5;
       var hd = d * 0.5;
-      function P(lx, ly, lz) {
-        return [cx + lx * cs - lz * sn, bottomY + ly, cz + lx * sn + lz * cs];
-      }
-      function N(nx, ny, nz) {
-        return [nx * cs - nz * sn, ny, nx * sn + nz * cs];
-      }
-      addQuad([P(-hw, h, -hd), P(-hw, h, hd), P(hw, h, hd), P(hw, h, -hd)], N(0, 1, 0), color, shade, 0.55);
-      addQuad([P(-hw, 0, hd), P(hw, 0, hd), P(hw, h, hd), P(-hw, h, hd)], N(0, 0, 1), color, shade, 0.55);
-      addQuad([P(hw, 0, -hd), P(-hw, 0, -hd), P(-hw, h, -hd), P(hw, h, -hd)], N(0, 0, -1), color, shade, 0.55);
-      addQuad([P(hw, 0, hd), P(hw, 0, -hd), P(hw, h, -hd), P(hw, h, hd)], N(1, 0, 0), color, shade, 0.55);
-      addQuad([P(-hw, 0, -hd), P(-hw, 0, hd), P(-hw, h, hd), P(-hw, h, -hd)], N(-1, 0, 0), color, shade, 0.55);
+      var P = frame.P;
+      var N = frame.N;
+      addQuad([P(-hw, baseY + h, -hd), P(-hw, baseY + h, hd), P(hw, baseY + h, hd), P(hw, baseY + h, -hd)], N(0, 1, 0), color, shade, 0.55);
+      addQuad([P(-hw, baseY, hd), P(hw, baseY, hd), P(hw, baseY + h, hd), P(-hw, baseY + h, hd)], N(0, 0, 1), color, shade, 0.55);
+      addQuad([P(hw, baseY, -hd), P(-hw, baseY, -hd), P(-hw, baseY + h, -hd), P(hw, baseY + h, -hd)], N(0, 0, -1), color, shade, 0.55);
+      addQuad([P(hw, baseY, hd), P(hw, baseY, -hd), P(hw, baseY + h, -hd), P(hw, baseY + h, hd)], N(1, 0, 0), color, shade, 0.55);
+      addQuad([P(-hw, baseY, -hd), P(-hw, baseY, hd), P(-hw, baseY + h, hd), P(-hw, baseY + h, -hd)], N(-1, 0, 0), color, shade, 0.55);
+      // The underside is normally buried in snow, but becomes visible on a
+      // tipped-over present, so it gets a proper face too.
+      addQuad([P(-hw, baseY, -hd), P(hw, baseY, -hd), P(hw, baseY, hd), P(-hw, baseY, hd)], N(0, -1, 0), color, shade * 0.9, 0.45);
     }
 
     function addGiftBox(box, palette) {
-      var cs = Math.cos(box.yaw);
-      var sn = Math.sin(box.yaw);
+      var frame = makeFrame(box);
+      var P = frame.P;
+      var N = frame.N;
       var hw = box.w * 0.5;
       var hd = box.d * 0.5;
       var h = box.h;
       var e = 0.01;
-      function P(lx, ly, lz) {
-        return [box.x + lx * cs - lz * sn, box.y + ly, box.z + lx * sn + lz * cs];
-      }
-      function N(nx, ny, nz) {
-        return [nx * cs - nz * sn, ny, nx * sn + nz * cs];
-      }
 
-      addBlock(box.x, box.z, box.y, box.w, box.d, box.h, box.yaw, palette.paper, box.tone);
+      addBlock(frame, box.w, box.d, box.h, palette.paper, box.tone, 0);
 
       var rw = Math.max(0.06, Math.min(box.w, box.d) * 0.155);
       var rt = 0.95 + (box.tone - 0.99) * 0.5;
-      // Crossed satin ribbons: over the lid, then down all four sides.
+      // Crossed satin ribbons: over the lid, down all four sides, and under
+      // the base so an overturned box still shows the same wrapped pattern.
       addQuad(
         [P(-hw, h + e, -rw * 0.5), P(-hw, h + e, rw * 0.5), P(hw, h + e, rw * 0.5), P(hw, h + e, -rw * 0.5)],
         N(0, 1, 0), palette.ribbon, rt, 0.5
@@ -863,6 +884,14 @@
       addQuad(
         [P(-rw * 0.5, h + e * 1.6, -hd), P(-rw * 0.5, h + e * 1.6, hd), P(rw * 0.5, h + e * 1.6, hd), P(rw * 0.5, h + e * 1.6, -hd)],
         N(0, 1, 0), palette.ribbon, rt * 0.96, 0.5
+      );
+      addQuad(
+        [P(-hw, -e, -rw * 0.5), P(-hw, -e, rw * 0.5), P(hw, -e, rw * 0.5), P(hw, -e, -rw * 0.5)],
+        N(0, -1, 0), palette.ribbon, rt * 0.94, 0.45
+      );
+      addQuad(
+        [P(-rw * 0.5, -e * 1.6, -hd), P(-rw * 0.5, -e * 1.6, hd), P(rw * 0.5, -e * 1.6, hd), P(rw * 0.5, -e * 1.6, -hd)],
+        N(0, -1, 0), palette.ribbon, rt * 0.9, 0.45
       );
       addQuad(
         [P(-rw * 0.5, 0, hd + e), P(rw * 0.5, 0, hd + e), P(rw * 0.5, h, hd + e), P(-rw * 0.5, h, hd + e)],
@@ -883,15 +912,11 @@
     }
 
     function addBow(box, size, palette) {
-      var cs = Math.cos(box.yaw);
-      var sn = Math.sin(box.yaw);
-      var originY = box.y + box.h;
-      function P(lx, ly, lz) {
-        return [box.x + lx * cs - lz * sn, originY + ly, box.z + lx * sn + lz * cs];
-      }
-      function N(nx, ny, nz) {
-        return [nx * cs - nz * sn, ny, nx * sn + nz * cs];
-      }
+      var frame = makeFrame(box);
+      var P = frame.P;
+      var N = frame.N;
+      var top = box.h;
+      var bowTop = -Infinity;
       var segments = 18;
       var halfThickness = 0.022 * size;
       for (var side = -1; side <= 1; side += 2) {
@@ -904,52 +929,87 @@
           for (var j = 0; j < segments; j++) {
             var a0 = (j / segments) * TAU;
             var a1 = ((j + 1) / segments) * TAU;
-            var o0 = P(lx0 + Math.cos(a0) * rx, ly0 + Math.sin(a0) * ry, side * halfThickness);
-            var o1 = P(lx0 + Math.cos(a1) * rx, ly0 + Math.sin(a1) * ry, side * halfThickness);
-            var i0 = P(lx0 + Math.cos(a0) * rx * 0.43, ly0 + Math.sin(a0) * ry * 0.43, side * halfThickness);
-            var i1 = P(lx0 + Math.cos(a1) * rx * 0.43, ly0 + Math.sin(a1) * ry * 0.43, side * halfThickness);
+            var o0 = P(lx0 + Math.cos(a0) * rx, top + ly0 + Math.sin(a0) * ry, side * halfThickness);
+            var o1 = P(lx0 + Math.cos(a1) * rx, top + ly0 + Math.sin(a1) * ry, side * halfThickness);
+            var i0 = P(lx0 + Math.cos(a0) * rx * 0.43, top + ly0 + Math.sin(a0) * ry * 0.43, side * halfThickness);
+            var i1 = P(lx0 + Math.cos(a1) * rx * 0.43, top + ly0 + Math.sin(a1) * ry * 0.43, side * halfThickness);
+            bowTop = Math.max(bowTop, o0[1], o1[1], i0[1], i1[1]);
             addQuad([o0, o1, i1, i0], normal, palette.ribbon, side > 0 ? 1.0 : 0.88, 0.5);
           }
         }
       }
       // Small satin knot closing the two loops.
-      addBlock(box.x, box.z, originY + 0.1 * size, 0.42 * size, 0.2 * size, 0.3 * size, box.yaw, palette.edge, 0.98);
+      var kw = 0.42 * size;
+      var kd = 0.2 * size;
+      var kh = 0.3 * size;
+      var kn = top + 0.1 * size;
+      addBlock(frame, kw, kd, kh, palette.edge, 0.98, kn);
+      for (var kk = 0; kk < 8; kk++) {
+        var kp = P(kk & 1 ? kw * 0.5 : -kw * 0.5, kn + (kk & 2 ? kh : 0), kk & 4 ? kd * 0.5 : -kd * 0.5);
+        bowTop = Math.max(bowTop, kp[1]);
+      }
       bowCount++;
-      return originY + 0.6 * size;
+      return bowTop;
     }
 
-    // Four dense corner piles rather than a continuous ring: each has two
-    // large presents touching side by side, a smaller present at either end,
-    // and a mix of one- to three-box towers on top. The centres sit on four
-    // diagonals, leaving clear stretches of snow between the groups.
+    function lowestBoxY(box) {
+      var frame = makeFrame(box);
+      var low = Infinity;
+      var hw = box.w * 0.5;
+      var hd = box.d * 0.5;
+      for (var ci = 0; ci < 8; ci++) {
+        var p = frame.P(ci & 1 ? hw : -hw, ci & 2 ? box.h : 0, ci & 4 ? hd : -hd);
+        low = Math.min(low, p[1]);
+      }
+      return low - box.y;
+    }
+
+    function seatOnPlane(box, planeY) {
+      box.y = planeY - lowestBoxY(box);
+      return box;
+    }
+
+    // Four dense corner piles rather than a continuous ring. Each has two big
+    // presents touching side by side, but the number of boxes, their heights,
+    // stack counts and poses deliberately differ from corner to corner. A few
+    // top boxes are left askew, and a small end present in each pile leans on
+    // the snow, so the four piles no longer share one fixed staircase shape.
     var clusters = [
       {
         angle: 0.75,
-        widths: [0.66, 1.28, 1.30, 0.58],
-        depths: [0.62, 0.94, 0.96, 0.59],
-        heights: [0.54, 0.84, 0.88, 0.6],
-        tops: [1, 2, 2, 1],
+        widths: [0.64, 1.24, 1.18, 0.54, 0.62],
+        depths: [0.62, 0.94, 0.9, 0.56, 0.61],
+        heights: [0.52, 0.85, 0.78, 0.54, 0.62],
+        tops: [0, 2, 2, 1, 1],
+        topTips: { 1: [0.12, 0.95] },
+        baseTips: { 0: [0.02, 0.3] },
       },
       {
         angle: 2.38,
-        widths: [0.58, 1.32, 1.16, 0.66],
-        depths: [0.58, 0.95, 0.88, 0.64],
-        heights: [0.52, 0.88, 0.78, 0.64],
-        tops: [1, 2, 1, 1],
+        widths: [0.68, 1.34, 1.14, 0.6],
+        depths: [0.62, 0.95, 0.88, 0.6],
+        heights: [0.56, 0.88, 0.78, 0.62],
+        tops: [2, 1, 2, 0],
+        topTips: { 1: [1.45, -0.12] },
+        baseTips: { 3: [0.42, -0.22] },
       },
       {
         angle: 3.96,
-        widths: [0.7, 1.16, 1.3, 0.56],
-        depths: [0.68, 0.9, 0.95, 0.57],
-        heights: [0.61, 0.8, 0.88, 0.54],
-        tops: [0, 2, 2, 1],
+        widths: [1.2, 1.3, 0.58, 0.64],
+        depths: [0.92, 0.95, 0.58, 0.64],
+        heights: [0.82, 0.88, 0.56, 0.64],
+        tops: [0, 2, 3, 1],
+        topTips: { 2: [0.1, -1.02] },
+        baseTips: { 0: [0.16, 0.3] },
       },
       {
         angle: 5.49,
-        widths: [0.62, 1.26, 1.2, 0.62],
-        depths: [0.62, 0.94, 0.9, 0.62],
-        heights: [0.57, 0.86, 0.82, 0.62],
-        tops: [1, 2, 2, 1],
+        widths: [0.58, 1.26, 1.18, 0.62, 0.54],
+        depths: [0.6, 0.94, 0.9, 0.62, 0.58],
+        heights: [0.56, 0.86, 0.78, 0.62, 0.58],
+        tops: [1, 2, 0, 2, 1],
+        topTips: { 3: [-0.1, 1.02] },
+        baseTips: { 2: [-0.2, 0.34] },
       },
     ];
 
@@ -981,6 +1041,11 @@
           tone: 0.93 + rng() * 0.12,
           palette: paletteIndex,
         };
+        if (cluster.baseTips && cluster.baseTips[slot]) {
+          base.tiltX = cluster.baseTips[slot][0];
+          base.tiltZ = cluster.baseTips[slot][1];
+          seatOnPlane(base, baseY);
+        }
         cursor += w + slotGap;
         stackCount++;
 
@@ -1008,8 +1073,17 @@
               tone: 0.93 + rng() * 0.12,
               palette: (previous.palette + 2 + Math.floor(rng() * 5)) % palettes.length,
             };
+            if (level === countInStack - 1 && cluster.topTips && cluster.topTips[slot]) {
+              current.tiltX = cluster.topTips[slot][0];
+              current.tiltZ = cluster.topTips[slot][1];
+              seatOnPlane(current, previous.y + previous.h);
+            }
           }
           if (current.y + current.h > GIFT_HEIGHT_LIMIT_Y) break;
+          if (current.tiltX || current.tiltZ) {
+            tiltedBoxes++;
+            maxTilt = Math.max(maxTilt, Math.hypot(current.tiltX || 0, current.tiltZ || 0));
+          }
           addGiftBox(current, palettes[current.palette]);
           if (level === countInStack - 1) {
             var bowSize = Math.max(0.12, Math.min(current.w, current.d) * 0.28 + 0.01);
@@ -1026,11 +1100,15 @@
           maxWidth = Math.max(maxWidth, current.w);
           minHeight = Math.min(minHeight, current.h);
           maxHeight = Math.max(maxHeight, current.h);
-          maxExtent = Math.max(maxExtent, Math.hypot(current.x, current.z) + Math.hypot(current.w, current.d) * 0.5);
           previous = current;
         }
         maxStackHeight = Math.max(maxStackHeight, stackHeight);
       }
+    }
+
+    maxExtent = 0;
+    for (var ge = 0; ge < vertices.length; ge += 10) {
+      maxExtent = Math.max(maxExtent, Math.hypot(vertices[ge], vertices[ge + 2]));
     }
 
     return {
@@ -1042,6 +1120,8 @@
       clusterCount: clusters.length,
       bowCount: bowCount,
       maxStackDepth: maxStackDepth,
+      tiltedBoxes: tiltedBoxes,
+      maxTilt: maxTilt,
       maxTopY: maxTopY,
       maxStackHeight: maxStackHeight,
       heightLimit: GIFT_HEIGHT_LIMIT,
@@ -1823,6 +1903,8 @@
         clusters: this.gifts.clusterCount,
         bows: this.gifts.bowCount,
         maxStackDepth: this.gifts.maxStackDepth,
+        tiltedBoxes: this.gifts.tiltedBoxes,
+        maxTilt: this.gifts.maxTilt,
         maxTopY: this.gifts.maxTopY,
         maxStackHeight: this.gifts.maxStackHeight,
         heightLimit: this.gifts.heightLimit,
