@@ -150,19 +150,19 @@ async function runDesktop() {
       };
     });
 
-    await step("desktop: 树下礼盒大小不一、围成一圈并堆叠，最高不超过树的一半", async () => {
+    await step("desktop: 树下礼盒在四个角堆成四堆，大盒紧挨、数量多且最高不到树的一半", async () => {
       const s = await state(page);
       const gifts = s.webgl.gifts;
-      assert.equal(gifts.boxes, 24);
-      assert.equal(gifts.stacks, 14);
+      assert.equal(gifts.boxes, 38);
+      assert.equal(gifts.clusters, 4);
+      assert.equal(gifts.stacks, 16);
       assert.equal(gifts.maxStackDepth, 3);
-      assert.equal(gifts.bows, 14);
-      assert.equal(gifts.ringSectors, 12);
-      assert.ok(gifts.vertices > 7000 && gifts.triangles > 2000, JSON.stringify(gifts));
+      assert.equal(gifts.bows, 16);
+      assert.ok(gifts.vertices > 9000 && gifts.triangles > 3000, JSON.stringify(gifts));
       assert.ok(gifts.maxWidth > gifts.minWidth * 2, JSON.stringify(gifts));
       assert.ok(gifts.maxHeight > gifts.minHeight * 2, JSON.stringify(gifts));
       assert.ok(gifts.maxStackHeight > gifts.maxHeight * 1.5, JSON.stringify(gifts));
-      assert.ok(gifts.maxExtent > 4.5 && gifts.maxExtent < 4.8, JSON.stringify(gifts));
+      assert.ok(gifts.maxExtent > 4.7 && gifts.maxExtent < 4.9, JSON.stringify(gifts));
       assert.ok(gifts.maxStackHeight <= gifts.heightLimit, JSON.stringify(gifts));
       assert.ok(gifts.maxTopY <= gifts.topLimitY, JSON.stringify(gifts));
       metrics.desktop.gifts = gifts;

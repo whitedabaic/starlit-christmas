@@ -785,7 +785,6 @@
     var maxWidth = 0;
     var minHeight = Infinity;
     var maxHeight = 0;
-    var ringSectors = new Uint8Array(12);
 
     var palettes = [
       { paper: [191, 57, 67], ribbon: [252, 222, 164], edge: [226, 172, 95] },
@@ -919,82 +918,120 @@
       return originY + 0.6 * size;
     }
 
-    var topPlan = [0, 1, 0, 2, 0, 1, 0, 1, 2, 1, 0, 1, 0, 1];
-    for (var si = 0; si < topPlan.length; si++) {
-      stackCount++;
-      var angle = ((si + 0.15) / topPlan.length) * TAU + (rng() - 0.5) * 0.15;
-      ringSectors[Math.floor(((((angle / TAU) % 1) + 1) % 1) * 12) % 12] = 1;
-      var w = 0.52 + rng() * 0.56;
-      var d = 0.46 + rng() * 0.35;
-      var h = 0.4 + rng() * 0.4;
-      var halfDiagonal = Math.hypot(w, d) * 0.5;
-      var radius = 3.28 + halfDiagonal + rng() * 0.13;
-      var x = Math.cos(angle) * radius;
-      var z = Math.sin(angle) * radius;
-      var baseY = terrainHeight(x, z) - 0.045 - rng() * 0.02;
-      var paletteIndex = (si * 3 + Math.floor(rng() * 2)) % palettes.length;
-      var base = {
-        x: x,
-        z: z,
-        y: baseY,
-        w: w,
-        d: d,
-        h: h,
-        yaw: (rng() - 0.5) * 1.1,
-        tone: 0.93 + rng() * 0.12,
-        palette: paletteIndex,
-      };
+    // Four dense corner piles rather than a continuous ring: each has two
+    // large presents touching side by side, a smaller present at either end,
+    // and a mix of one- to three-box towers on top. The centres sit on four
+    // diagonals, leaving clear stretches of snow between the groups.
+    var clusters = [
+      {
+        angle: 0.75,
+        widths: [0.66, 1.28, 1.30, 0.58],
+        depths: [0.62, 0.94, 0.96, 0.59],
+        heights: [0.54, 0.84, 0.88, 0.6],
+        tops: [1, 2, 2, 1],
+      },
+      {
+        angle: 2.38,
+        widths: [0.58, 1.32, 1.16, 0.66],
+        depths: [0.58, 0.95, 0.88, 0.64],
+        heights: [0.52, 0.88, 0.78, 0.64],
+        tops: [1, 2, 1, 1],
+      },
+      {
+        angle: 3.96,
+        widths: [0.7, 1.16, 1.3, 0.56],
+        depths: [0.68, 0.9, 0.95, 0.57],
+        heights: [0.61, 0.8, 0.88, 0.54],
+        tops: [0, 2, 2, 1],
+      },
+      {
+        angle: 5.49,
+        widths: [0.62, 1.26, 1.2, 0.62],
+        depths: [0.62, 0.94, 0.9, 0.62],
+        heights: [0.57, 0.86, 0.82, 0.62],
+        tops: [1, 2, 2, 1],
+      },
+    ];
 
-      var stackHeight = 0;
-      var previous = base;
-      var countInStack = 1 + topPlan[si];
-      for (var level = 0; level < countInStack; level++) {
-        var current = level === 0 ? base : null;
-        if (level > 0) {
-          var bw = previous.w * (0.56 + rng() * 0.18);
-          var bd = previous.d * (0.54 + rng() * 0.2);
-          var bh = previous.h * (0.5 + rng() * 0.28);
-          var dropX = (rng() - 0.5) * previous.w * 0.13;
-          var dropZ = (rng() - 0.5) * previous.d * 0.1;
-          var pc = Math.cos(previous.yaw);
-          var ps = Math.sin(previous.yaw);
-          current = {
-            x: previous.x + dropX * pc - dropZ * ps,
-            z: previous.z + dropX * ps + dropZ * pc,
-            y: previous.y + previous.h,
-            w: bw,
-            d: bd,
-            h: bh,
-            yaw: previous.yaw + (rng() - 0.5) * 0.7,
-            tone: 0.93 + rng() * 0.12,
-            palette: (previous.palette + 2 + Math.floor(rng() * 5)) % palettes.length,
-          };
+    for (var ci = 0; ci < clusters.length; ci++) {
+      var cluster = clusters[ci];
+      var slotGap = 0.055;
+      var clusterArc = slotGap * (cluster.widths.length - 1);
+      for (var sw = 0; sw < cluster.widths.length; sw++) clusterArc += cluster.widths[sw];
+      var cursor = -clusterArc * 0.5;
+
+      for (var slot = 0; slot < cluster.widths.length; slot++) {
+        var w = cluster.widths[slot];
+        var d = cluster.depths[slot];
+        var h = cluster.heights[slot];
+        var radius = 4.04 + (rng() - 0.5) * 0.06;
+        var angle = cluster.angle + (cursor + w * 0.5) / radius;
+        var x = Math.cos(angle) * radius;
+        var z = Math.sin(angle) * radius;
+        var baseY = terrainHeight(x, z) - 0.04 - rng() * 0.02;
+        var paletteIndex = (ci * 2 + slot * 3 + Math.floor(rng() * 2)) % palettes.length;
+        var base = {
+          x: x,
+          z: z,
+          y: baseY,
+          w: w,
+          d: d,
+          h: h,
+          yaw: angle - Math.PI * 0.5 + (rng() - 0.5) * 0.2,
+          tone: 0.93 + rng() * 0.12,
+          palette: paletteIndex,
+        };
+        cursor += w + slotGap;
+        stackCount++;
+
+        var stackHeight = 0;
+        var previous = base;
+        var countInStack = 1 + cluster.tops[slot];
+        for (var level = 0; level < countInStack; level++) {
+          var current = level === 0 ? base : null;
+          if (level > 0) {
+            var bw = previous.w * (0.6 + rng() * 0.18);
+            var bd = previous.d * (0.58 + rng() * 0.2);
+            var bh = previous.h * (0.5 + rng() * 0.28);
+            var dropX = (rng() - 0.5) * previous.w * 0.13;
+            var dropZ = (rng() - 0.5) * previous.d * 0.1;
+            var pc = Math.cos(previous.yaw);
+            var ps = Math.sin(previous.yaw);
+            current = {
+              x: previous.x + dropX * pc - dropZ * ps,
+              z: previous.z + dropX * ps + dropZ * pc,
+              y: previous.y + previous.h,
+              w: bw,
+              d: bd,
+              h: bh,
+              yaw: previous.yaw + (rng() - 0.5) * 0.6,
+              tone: 0.93 + rng() * 0.12,
+              palette: (previous.palette + 2 + Math.floor(rng() * 5)) % palettes.length,
+            };
+          }
+          if (current.y + current.h > GIFT_HEIGHT_LIMIT_Y) break;
+          addGiftBox(current, palettes[current.palette]);
+          if (level === countInStack - 1) {
+            var bowSize = Math.max(0.12, Math.min(current.w, current.d) * 0.28 + 0.01);
+            var withBowTop = addBow(current, bowSize, palettes[current.palette]);
+            maxTopY = Math.max(maxTopY, withBowTop);
+            stackHeight = withBowTop - base.y;
+          } else {
+            maxTopY = Math.max(maxTopY, current.y + current.h);
+            stackHeight = current.y + current.h - base.y;
+          }
+          boxCount++;
+          maxStackDepth = Math.max(maxStackDepth, level + 1);
+          minWidth = Math.min(minWidth, current.w);
+          maxWidth = Math.max(maxWidth, current.w);
+          minHeight = Math.min(minHeight, current.h);
+          maxHeight = Math.max(maxHeight, current.h);
+          maxExtent = Math.max(maxExtent, Math.hypot(current.x, current.z) + Math.hypot(current.w, current.d) * 0.5);
+          previous = current;
         }
-        if (current.y + current.h > GIFT_HEIGHT_LIMIT_Y) break;
-        addGiftBox(current, palettes[current.palette]);
-        if (level === countInStack - 1) {
-          var bowSize = Math.max(0.12, Math.min(current.w, current.d) * 0.28 + 0.01);
-          var withBowTop = addBow(current, bowSize, palettes[current.palette]);
-          maxTopY = Math.max(maxTopY, withBowTop);
-          stackHeight = withBowTop - base.y;
-        } else {
-          maxTopY = Math.max(maxTopY, current.y + current.h);
-          stackHeight = current.y + current.h - base.y;
-        }
-        boxCount++;
-        maxStackDepth = Math.max(maxStackDepth, level + 1);
-        minWidth = Math.min(minWidth, current.w);
-        maxWidth = Math.max(maxWidth, current.w);
-        minHeight = Math.min(minHeight, current.h);
-        maxHeight = Math.max(maxHeight, current.h);
-        maxExtent = Math.max(maxExtent, Math.hypot(current.x, current.z) + Math.hypot(current.w, current.d) * 0.5);
-        previous = current;
+        maxStackHeight = Math.max(maxStackHeight, stackHeight);
       }
-      maxStackHeight = Math.max(maxStackHeight, stackHeight);
     }
-
-    var ringSectorCount = 0;
-    for (var rs = 0; rs < ringSectors.length; rs++) if (ringSectors[rs]) ringSectorCount++;
 
     return {
       data: new Float32Array(vertices),
@@ -1002,6 +1039,7 @@
       triangleCount: vertices.length / 30,
       boxCount: boxCount,
       stackCount: stackCount,
+      clusterCount: clusters.length,
       bowCount: bowCount,
       maxStackDepth: maxStackDepth,
       maxTopY: maxTopY,
@@ -1013,7 +1051,6 @@
       maxWidth: maxWidth,
       minHeight: minHeight,
       maxHeight: maxHeight,
-      ringSectors: ringSectorCount,
     };
   }
 
@@ -1783,6 +1820,7 @@
         triangles: this.gifts.triangleCount,
         boxes: this.gifts.boxCount,
         stacks: this.gifts.stackCount,
+        clusters: this.gifts.clusterCount,
         bows: this.gifts.bowCount,
         maxStackDepth: this.gifts.maxStackDepth,
         maxTopY: this.gifts.maxTopY,
@@ -1794,7 +1832,6 @@
         maxWidth: this.gifts.maxWidth,
         minHeight: this.gifts.minHeight,
         maxHeight: this.gifts.maxHeight,
-        ringSectors: this.gifts.ringSectors,
       },
       width: this.w,
       height: this.h,
