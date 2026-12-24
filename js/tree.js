@@ -254,38 +254,38 @@
         // Just enough snow along the outer boughs to read as clumps resting on
         // green branches. Green stays the dominant colour; white is the accent.
         // These depth-tested sprites really sit over the needles and lights.
-        var snowChance = 0.1 + 0.28 * lt;
+        var snowChance = 0.13 + 0.3 * lt;
         if (rng() < snowChance) {
-          var puffCount = 3 + Math.floor(rng() * 3);
-          var puffStart = 0.66 + rng() * 0.08;
+          var puffCount = 4 + Math.floor(rng() * 3);
+          var puffStart = 0.58 + rng() * 0.08;
           for (var pi = 0; pi < puffCount; pi++) {
             var pu = puffStart + (1.035 - puffStart) * (pi / (puffCount - 1));
             var pr = startRadius + (endRadius - startRadius) * pu;
             var pa = theta + fan * pu + (rng() - 0.5) * 0.075;
             var py = tierY - droop * Math.pow(pu, 1.48) + 0.062 + (rng() - 0.5) * 0.032;
             var prr = pr + (rng() - 0.5) * 0.09;
-            var pcol = mixColor([174, 204, 224], [226, 239, 246], 0.25 + rng() * 0.7);
+            var pcol = mixColor([200, 224, 238], [247, 251, 253], 0.3 + rng() * 0.7);
             add(
               Math.cos(pa) * prr,
               py,
               Math.sin(pa) * prr,
               pcol,
-              0.082 + rng() * 0.055,
+              0.097 + rng() * 0.06,
               rng() * TAU,
               4
             );
           }
 
           // One fuller clump near the tip reads as freshly gathered snow.
-          if (rng() < 0.2) {
+          if (rng() < 0.32) {
             var clumpR = endRadius - 0.06 + (rng() - 0.5) * 0.16;
             var clumpA = theta + fan + (rng() - 0.5) * 0.1;
             add(
               Math.cos(clumpA) * clumpR,
               tierY - droop + 0.095 + rng() * 0.035,
               Math.sin(clumpA) * clumpR,
-              mixColor([184, 214, 233], [232, 243, 249], 0.5 + rng() * 0.4),
-              0.118 + rng() * 0.052,
+              mixColor([214, 233, 244], [251, 253, 254], 0.5 + rng() * 0.4),
+              0.14 + rng() * 0.06,
               rng() * TAU,
               4
             );
@@ -323,13 +323,13 @@
       var tipA = rng() * TAU;
       var tipCol = mixColor(NEEDLE_MID, NEEDLE_BRIGHT, 0.35 + rng() * 0.55);
       add(Math.cos(tipA) * tipR, tipY, Math.sin(tipA) * tipR, tipCol, 0.045 + rng() * 0.027, rng() * TAU, 0);
-      if (rng() < 0.18) {
+      if (rng() < 0.25) {
         add(
           Math.cos(tipA) * (tipR + 0.02),
           tipY + 0.045,
           Math.sin(tipA) * (tipR + 0.02),
-          mixColor([182, 213, 231], [231, 242, 248], rng()),
-          0.05 + rng() * 0.035,
+          mixColor([207, 228, 241], [245, 250, 253], rng()),
+          0.065 + rng() * 0.045,
           rng() * TAU,
           4
         );
@@ -404,13 +404,13 @@
       );
 
       // A few baubles wear a little snow cap, like tiny snowmen hats.
-      if (rng() < 0.22) {
+      if (rng() < 0.3) {
         add(
           Math.cos(oa) * (or - 0.012),
           oy + osize * 0.58,
           Math.sin(oa) * (or - 0.012),
-          mixColor([171, 203, 223], [227, 240, 247], 0.3 + rng() * 0.6),
-          osize * (0.34 + rng() * 0.15),
+          mixColor([196, 220, 237], [244, 250, 253], 0.3 + rng() * 0.6),
+          osize * (0.4 + rng() * 0.16),
           rng() * TAU,
           4
         );
@@ -501,12 +501,12 @@
       0.32 * (terrainNoise(Math.cos(th) * 1.8 + 3.1, Math.sin(th) * 1.8 - 0.7) - 0.5);
     var q = clamp(r / rim, 0, 1);
     var fall = 1 - q * q * (3 - 2 * q);
-    var h = 0.58 * fall;
+    var h = 0.68 * fall;
 
     // Tree-shaped snow terraces; warped phases keep the rings organic.
     var ringPhase = r + 0.16 * Math.sin(th * 7 + 0.5) + 0.065 * Math.sin(th * 13 + r * 0.9);
     var ringWindow = smoothStep(0.8, 1.5, r) * (1 - smoothStep(3.55, 4.95, r));
-    h += 0.065 * Math.sin((ringPhase - 0.72) * 4.4) * ringWindow;
+    h += 0.075 * Math.sin((ringPhase - 0.72) * 4.4) * ringWindow;
 
     // A low apron of snow that has slipped off the lowest boughs.
     var apronR =
@@ -515,15 +515,15 @@
       0.22 * Math.sin(th * 8 - 1.5) +
       0.55 * (terrainNoise(Math.cos(th) * 1.5 - 4.2, Math.sin(th) * 1.5 + 2.6) - 0.5);
     var apron = Math.exp(-Math.pow((r - (apronR - 1.35)) / 1.3, 2));
-    h += 0.2 * apron * (0.82 + 0.18 * Math.sin(th * 4 + 1.3));
+    h += 0.26 * apron * (0.82 + 0.18 * Math.sin(th * 4 + 1.3));
 
     // Wind-sculpted mid-ground drifts.
     var driftZone = smoothStep(4.8, 12, r);
-    h += driftZone * (terrainDrift(x * 0.22 + 7.1, z * 0.22 - 2.4) - 0.5) * 0.16;
+    h += driftZone * (terrainDrift(x * 0.22 + 7.1, z * 0.22 - 2.4) - 0.5) * 0.17;
 
     // Pillowy, freshly fallen snow gathering thickly around the base.
     var pillowZone = smoothStep(3.0, 5.2, r) * (1 - smoothStep(8.5, 13.5, r));
-    h += pillowZone * (terrainDrift(x * 0.72 + 3.4, z * 0.72 - 1.1) - 0.5) * 0.16;
+    h += pillowZone * (terrainDrift(x * 0.72 + 3.4, z * 0.72 - 1.1) - 0.5) * 0.21;
 
     // Wide, low dunes far away.
     var farZone = smoothStep(10, 44, r);
@@ -551,7 +551,7 @@
     var radii = [
       0, 0.45, 0.9, 1.35, 1.8, 2.25, 2.7, 3.1, 3.45, 3.8, 4.15, 4.5, 4.85, 5.2,
       5.6, 6.05, 6.55, 7.15, 7.9, 8.8, 9.9, 11.2, 12.8, 14.8, 17.4, 20.7, 24.7,
-      29.5, 35.3, 42.2, 50.5, 60.4, 72, 85, 100, 120,
+      29.5, 35.3, 42.2, 50.5, 60.4, 72, 85, 100, 120, 145, 175, 215, 265, 325, 395, 470,
     ];
     var ringCount = radii.length;
     var positions = new Float32Array(ringCount * SEGMENTS * 6);
@@ -686,9 +686,9 @@
     "    vec3 normal = vec3(p.x * 2.2, -p.y * 2.2, z);",
     "    vec3 light = normalize(vec3(-0.40, 0.62, 0.68));",
     "    float diffuse = max(dot(normal, light), 0.0);",
-    "    vec3 shade = mix(vec3(0.34, 0.46, 0.59), vColor, 0.4 + 0.6 * diffuse);",
-    "    shade += vec3(1.0, 0.98, 0.93) * pow(diffuse, 3.0) * 0.065;",
-    "    shade += vec3(0.028, 0.05, 0.07) * pow(1.0 - z, 2.0);",
+    "    vec3 shade = mix(vec3(0.39, 0.5, 0.62), vColor, 0.45 + 0.55 * diffuse);",
+    "    shade += vec3(1.0, 0.99, 0.96) * pow(diffuse, 3.0) * 0.09;",
+    "    shade += vec3(0.03, 0.05, 0.07) * pow(1.0 - z, 2.0);",
     "    float mask = smoothstep(0.985, 0.84, shapeD);",
     "    outColor = vec4(shade * mask, mask);",
     "    return;",
@@ -718,13 +718,13 @@
     "in vec3 vWorldPos;",
     "in vec3 vNormal;",
     "uniform vec3 uEye;",
-    "uniform vec3 uMoonDir;",
+    "uniform vec3 uKeyDir;",
     "uniform float uTime;",
     "out vec4 outColor;",
     "void main() {",
     "  float r = length(vWorldPos.xz);",
     "  vec3 N = normalize(vNormal);",
-    "  vec3 L = normalize(uMoonDir);",
+    "  vec3 L = normalize(uKeyDir);",
     "  float ndl = max(dot(N, L), 0.0);",
     "  float snowTone = 0.5",
     "    + 0.26 * sin(vWorldPos.x * 0.55 + sin(vWorldPos.z * 0.41) * 1.25)",
@@ -734,7 +734,7 @@
     "  float wrap = 0.32 + 0.68 * ndl;",
     "  vec3 lit = albedo * (vec3(0.28, 0.30, 0.33) + wrap * vec3(0.62, 0.65, 0.68));",
     "  lit += vec3(0.025, 0.035, 0.045) * (1.0 - ndl);",
-    "  // Clean, moonlit rims on the sculpted snow crests.",
+    "  // Clean, cool rims on the sculpted snow crests.",
     "  lit += vec3(0.56, 0.60, 0.63) * pow(max(1.0 - N.y, 0.0), 0.65) * 0.30;",
     "  // Warm spill from the lights on the tree.",
     "  float warm = exp(-r * r / 20.0);",
@@ -743,11 +743,10 @@
     "  float canopy = 1.0 - smoothstep(1.4, 4.4, r);",
     "  lit *= 1.0 - canopy * 0.25;",
     "  float dist = distance(vWorldPos, uEye);",
-    "  float fog = smoothstep(30.0, 92.0, dist);",
-    "  vec3 fogCol = vec3(0.04, 0.095, 0.14);",
+    "  float fog = smoothstep(32.0, 105.0, dist);",
+    "  vec3 fogCol = vec3(0.06, 0.155, 0.225);",
     "  vec3 col = mix(lit, fogCol, fog);",
-    "  float alpha = 1.0 - fog;",
-    "  outColor = vec4(col * alpha, alpha);",
+    "  outColor = vec4(col, 1.0);",
     "}",
   ].join("\n");
 
@@ -834,7 +833,7 @@
     this.viewProj = null;
     this.geometry = buildGeometry();
     this.terrain = buildTerrain();
-    this.moonDir = [-0.5, 0.68, 0.53];
+    this.keyLightDir = [-0.5, 0.68, 0.53];
     this.contextLost = false;
     this.program = null;
     this.terrainProgram = null;
@@ -945,7 +944,7 @@
       // Terrain uniforms
       this.terrainUniforms.viewProj = gl.getUniformLocation(this.terrainProgram, "uViewProj");
       this.terrainUniforms.eye = gl.getUniformLocation(this.terrainProgram, "uEye");
-      this.terrainUniforms.moonDir = gl.getUniformLocation(this.terrainProgram, "uMoonDir");
+      this.terrainUniforms.keyLightDir = gl.getUniformLocation(this.terrainProgram, "uKeyDir");
       this.terrainUniforms.time = gl.getUniformLocation(this.terrainProgram, "uTime");
 
       gl.disable(gl.CULL_FACE);
@@ -1006,12 +1005,12 @@
       this.targetY + Math.sin(this.tilt) * d,
       Math.cos(this.angle) * cosTilt * d,
     ];
-    this.projection = perspective(this.fovY, aspect, 0.1, 220);
+    this.projection = perspective(this.fovY, aspect, 0.1, 900);
     this.view = lookAt(this.eye, [0, this.targetY, 0], [0, 1, 0]);
     this.viewProj = multiply(this.projection, this.view);
 
-    // The painted moon is fixed in screen space, so the snow's key light is
-    // derived from the camera's right/up axes instead of a fixed world vector.
+    // The snow's key light stays fixed relative to the screen (upper-left), so
+    // the snowfield remains evenly lit as the camera circles the tree.
     var fx = -this.eye[0];
     var fy = this.targetY - this.eye[1];
     var fz = -this.eye[2];
@@ -1031,7 +1030,7 @@
     var my = uy * 0.64 + -fy * 0.58;
     var mz = rz * -0.5 + uz * 0.64 + -fz * 0.58;
     var ml = Math.hypot(mx, my, mz) || 1;
-    this.moonDir = [mx / ml, my / ml, mz / ml];
+    this.keyLightDir = [mx / ml, my / ml, mz / ml];
   };
 
   TreeRenderer.prototype.project = function (x, y, z) {
@@ -1069,7 +1068,7 @@
     gl.bindVertexArray(this.terrainVao);
     gl.uniformMatrix4fv(this.terrainUniforms.viewProj, false, this.viewProj);
     gl.uniform3fv(this.terrainUniforms.eye, this.eye);
-    gl.uniform3fv(this.terrainUniforms.moonDir, this.moonDir);
+    gl.uniform3fv(this.terrainUniforms.keyLightDir, this.keyLightDir);
     gl.uniform1f(this.terrainUniforms.time, time);
     gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
     gl.depthMask(true);

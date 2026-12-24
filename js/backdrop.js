@@ -66,7 +66,6 @@
     this.h = 0;
     this.dpr = 1;
     this.stars = [];
-    this.moon = { x: 0, y: 0, r: 24 };
   }
 
   Backdrop.prototype.resize = function (w, h, dpr) {
@@ -87,11 +86,6 @@
     var h = this.h;
     var ctx = this.bctx;
     var rng = mulberry32(0x25c0ffee);
-    var aspect = w / h;
-    var moonX = w * (aspect < 0.8 ? 0.17 : 0.165);
-    var moonY = h * (aspect < 0.8 ? 0.112 : 0.19);
-    var moonR = clamp(Math.min(w, h) * 0.034, 19, 31);
-    this.moon = { x: moonX, y: moonY, r: moonR };
 
     ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
     ctx.globalAlpha = 1;
@@ -101,13 +95,14 @@
     ctx.lineCap = "round";
 
     // Clear winter-night sky. The snowfield below is drawn by WebGL in 3D, so
-    // this layer stays deliberately clean: sky, airglow, stars, moon, aurora.
+    // this layer stays deliberately clean: sky, airglow, stars and aurora.
     var sky = ctx.createLinearGradient(0, 0, 0, h);
     sky.addColorStop(0, "#020a14");
     sky.addColorStop(0.26, "#041522");
     sky.addColorStop(0.52, "#092233");
-    sky.addColorStop(0.72, "#0d2839");
-    sky.addColorStop(1, "#0b2130");
+    sky.addColorStop(0.72, "#0f2b3e");
+    sky.addColorStop(0.86, "#123247");
+    sky.addColorStop(1, "#15394e");
     ctx.fillStyle = sky;
     ctx.fillRect(0, 0, w, h);
 
@@ -184,7 +179,7 @@
       });
     }
 
-    // A few almost-invisible clouds drift across the moonlit air.
+    // A few almost-invisible clouds drift across the night air.
     ellipseGlow(
       ctx,
       w * 0.68,
@@ -207,56 +202,6 @@
         [1, "rgba(70,110,135,0)"],
       ]
     );
-
-    // Moon and its layered halo.
-    ellipseGlow(
-      ctx,
-      moonX,
-      moonY,
-      moonR * 10,
-      moonR * 10,
-      [
-        [0, "rgba(251,225,176,0.22)"],
-        [0.24, "rgba(221,211,186,0.085)"],
-        [0.58, "rgba(142,184,204,0.036)"],
-        [1, "rgba(100,160,185,0)"],
-      ],
-      "screen"
-    );
-    ellipseGlow(
-      ctx,
-      moonX,
-      moonY,
-      moonR * 2.6,
-      moonR * 2.6,
-      [
-        [0, "rgba(255,235,194,0.44)"],
-        [0.5, "rgba(249,219,170,0.11)"],
-        [1, "rgba(245,215,165,0)"],
-      ],
-      "screen"
-    );
-    var moonGrad = ctx.createRadialGradient(
-      moonX - moonR * 0.35,
-      moonY - moonR * 0.35,
-      moonR * 0.08,
-      moonX,
-      moonY,
-      moonR
-    );
-    moonGrad.addColorStop(0, "#fff8e3");
-    moonGrad.addColorStop(0.55, "#f0dfbd");
-    moonGrad.addColorStop(1, "#c7b796");
-    ctx.fillStyle = moonGrad;
-    ctx.beginPath();
-    ctx.arc(moonX, moonY, moonR, 0, TAU);
-    ctx.fill();
-    ctx.fillStyle = "rgba(111,106,93,0.13)";
-    ctx.beginPath();
-    ctx.arc(moonX - moonR * 0.28, moonY - moonR * 0.18, moonR * 0.19, 0, TAU);
-    ctx.arc(moonX + moonR * 0.29, moonY + moonR * 0.22, moonR * 0.25, 0, TAU);
-    ctx.arc(moonX + moonR * 0.08, moonY - moonR * 0.38, moonR * 0.1, 0, TAU);
-    ctx.fill();
 
     // Slight blue lift at the horizon so the far snowfield melts into the sky.
     ellipseGlow(
@@ -309,7 +254,7 @@
       }
     }
 
-    // A slow breath of light in the aurora and the moon halo.
+    // A slow breath of light in the aurora.
     var breath = 0.5 + 0.5 * Math.sin(time * 0.17);
     ellipseGlow(
       ctx,
@@ -323,19 +268,6 @@
       ],
       "lighter"
     );
-    ellipseGlow(
-      ctx,
-      this.moon.x,
-      this.moon.y,
-      this.moon.r * 4.3,
-      this.moon.r * 4.3,
-      [
-        [0, "rgba(250,223,172," + (0.025 + breath * 0.022).toFixed(3) + ")"],
-        [1, "rgba(240,210,160,0)"],
-      ],
-      "lighter"
-    );
-
     // Occasional high shooting star.
     var period = 16;
     var local = (time + 4) % period;

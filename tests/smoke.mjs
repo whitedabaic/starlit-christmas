@@ -114,14 +114,14 @@ async function runDesktop() {
       assert.equal(s.webgl.pointCount > 14000, true, `points=${s.webgl.pointCount}`);
       assert.equal(s.webgl.counts.ornaments, 60);
       assert.equal(s.webgl.counts.lights > 400, true);
-      assert.equal(s.webgl.counts.snowcaps >= 500, true, `snowcaps=${s.webgl.counts.snowcaps}`);
+      assert.equal(s.webgl.counts.snowcaps >= 800, true, `snowcaps=${s.webgl.counts.snowcaps}`);
       assert.equal(
         s.webgl.counts.snowcaps < s.webgl.counts.needles * 0.1,
         true,
         `snow=${s.webgl.counts.snowcaps}, needles=${s.webgl.counts.needles}`
       );
-      assert.equal(s.webgl.terrain.triangles >= 10000, true, `triangles=${s.webgl.terrain.triangles}`);
-      assert.equal(s.webgl.terrain.maxRadius, 120);
+      assert.equal(s.webgl.terrain.triangles >= 13000, true, `triangles=${s.webgl.terrain.triangles}`);
+      assert.equal(s.webgl.terrain.maxRadius, 470);
       assert.equal(/swiftshader|llvmpipe|software/i.test(s.webgl.renderer), false, s.webgl.renderer);
       assert.equal(s.webgl.dpr, 1);
       metrics.desktop = {
