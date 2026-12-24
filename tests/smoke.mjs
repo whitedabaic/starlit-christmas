@@ -108,22 +108,29 @@ async function runDesktop() {
     await page.goto(`${ORIGIN}/`, { waitUntil: "load" });
     await waitForChristmas(page, 16);
 
-    await step("desktop: WebGL2 使用硬件 GPU，松枝网格无绿色粒子，下层枝叶更宽更密", async () => {
+    await step("desktop: WebGL2 使用硬件 GPU，松枝贴合 438 盏灯，积雪改成枝叶上的实体雪帽", async () => {
       const s = await state(page);
       assert.equal(s.webgl.ok, true, s.webgl.reason);
+      assert.equal(s.webgl.layerMode, "ground");
+      assert.equal(s.webglLayers.canopy, "canopy");
       assert.equal(s.webgl.counts.needles, 0);
       assert.equal(s.webgl.needlePointCount, 0);
       assert.equal(s.webgl.counts.trunk, 130);
-      assert.equal(s.webgl.pointCount < 3000, true, `points=${s.webgl.pointCount}`);
+      assert.equal(s.webgl.pointCount < 1500, true, `points=${s.webgl.pointCount}`);
       assert.equal(s.webgl.counts.ornaments, 60);
-      assert.equal(s.webgl.counts.lights > 400, true);
-      assert.equal(s.webgl.counts.snowcaps >= 800, true, `snowcaps=${s.webgl.counts.snowcaps}`);
+      assert.equal(s.webgl.counts.lights, 438);
+      assert.equal(s.webgl.counts.snowcaps, 0);
+      assert.equal(s.webgl.snowPointCount, 0);
       assert.equal(s.webgl.foliage.tiers, 30);
       assert.equal(s.webgl.foliage.vertices > 5800, true, `foliage vertices=${s.webgl.foliage.vertices}`);
       assert.equal(s.webgl.foliage.triangles >= 1900, true, `foliage triangles=${s.webgl.foliage.triangles}`);
       assert.equal(s.webgl.foliage.bottomLobes >= 26, true, `bottom lobes=${s.webgl.foliage.bottomLobes}`);
-      assert.equal(s.webgl.foliage.bottomScale > 0.98, true, `bottom scale=${s.webgl.foliage.bottomScale}`);
-      assert.equal(s.webgl.foliage.maxRadius > 3.2, true, `foliage radius=${s.webgl.foliage.maxRadius}`);
+      assert.equal(s.webgl.foliage.bottomScale > 1.04, true, `bottom scale=${s.webgl.foliage.bottomScale}`);
+      assert.equal(s.webgl.foliage.topScale > 1.25, true, `top scale=${s.webgl.foliage.topScale}`);
+      assert.equal(s.webgl.foliage.maxRadius > 3.4, true, `foliage radius=${s.webgl.foliage.maxRadius}`);
+      assert.equal(s.webgl.foliage.snowCaps.vertices >= 1200, true, `snow cap vertices=${s.webgl.foliage.snowCaps.vertices}`);
+      assert.equal(s.webgl.foliage.snowCaps.triangles >= 400, true, `snow cap triangles=${s.webgl.foliage.snowCaps.triangles}`);
+      assert.equal(s.webgl.foliage.snowCaps.clusters >= 60, true, `snow clusters=${s.webgl.foliage.snowCaps.clusters}`);
       assert.equal(s.webgl.terrain.triangles >= 13000, true, `triangles=${s.webgl.terrain.triangles}`);
       assert.equal(s.webgl.terrain.maxRadius, 470);
       assert.equal(/swiftshader|llvmpipe|software/i.test(s.webgl.renderer), false, s.webgl.renderer);
@@ -330,6 +337,90 @@ async function runDesktop() {
       assert.equal(visibility.hasOldPrompt, false);
       assert.equal(visibility.focusedId, "world");
       assert.equal(visibility.scrollWidth <= visibility.innerWidth, true);
+    });
+
+    await step("desktop: 分层树冠挡住烟花，烟花仍显示在雪地前", async () => {
+      const layers = await page.evaluate(() => {
+        const z = (selector) => Number(getComputedStyle(document.querySelector(selector)).zIndex);
+        return {
+          ground: z("#world"),
+          fireworks: z("#fireworks"),
+          canopy: z("#treeFront"),
+          overlay: z("#overlay"),
+          snow: z("#snow"),
+          canopyOpacity: Number(getComputedStyle(document.querySelector("#treeFront")).opacity),
+          canopyVisible: !document.querySelector("#treeFront").hidden,
+        };
+      });
+      assert.equal(layers.canopyVisible, true);
+      assert.ok(layers.canopyOpacity > 0.99, JSON.stringify(layers));
+      assert.ok(layers.ground < layers.fireworks && layers.fireworks < layers.canopy, JSON.stringify(layers));
+      assert.ok(layers.fireworks < layers.overlay && layers.fireworks < layers.snow, JSON.stringify(layers));
+
+      // Paint a saturated horizontal stripe on the real firework canvas while
+      // pausing its fade. The stripe must cross the open snowfield left and
+      // right of the tree, yet be cut cleanly by the opaque canopy silhouette.
+      // The layer checks above also keep the star and falling snow in front.
+      await page.evaluate(() => {
+        window.__savedFireworksUpdate = window.Christmas.Fireworks.prototype.update;
+        window.Christmas.Fireworks.prototype.update = function () {};
+        const canvas = document.querySelector("#fireworks");
+        const ctx = canvas.getContext("2d");
+        const dpr = window.devicePixelRatio || 1;
+        ctx.setTransform(1, 0, 0, 1, 0, 0);
+        ctx.globalCompositeOperation = "source-over";
+        ctx.globalAlpha = 1;
+        ctx.fillStyle = "#ff00ff";
+        ctx.fillRect(0, 440 * dpr, canvas.width, 20 * dpr);
+      });
+      let samples;
+      try {
+        await page.waitForTimeout(80);
+        const png = await page.screenshot({ type: "png" });
+        samples = await page.evaluate(async (b64) => {
+          const bytes = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
+          const bitmap = await createImageBitmap(new Blob([bytes], { type: "image/png" }));
+          const c = document.createElement("canvas");
+          c.width = bitmap.width;
+          c.height = bitmap.height;
+          const ctx = c.getContext("2d", { willReadFrequently: true });
+          ctx.drawImage(bitmap, 0, 0);
+          const avg = (x, y) => {
+            const d = ctx.getImageData(x - 3, y - 3, 7, 7).data;
+            let r = 0;
+            let g = 0;
+            let b = 0;
+            for (let i = 0; i < d.length; i += 4) {
+              r += d[i];
+              g += d[i + 1];
+              b += d[i + 2];
+            }
+            const n = d.length / 4;
+            return [Math.round(r / n), Math.round(g / n), Math.round(b / n)];
+          };
+          return {
+            inside: avg(720, 448),
+            outsideLeft: avg(180, 448),
+            outsideRight: avg(1260, 448),
+          };
+        }, png.toString("base64"));
+      } finally {
+        await page.evaluate(() => {
+          window.Christmas.Fireworks.prototype.update = window.__savedFireworksUpdate;
+          delete window.__savedFireworksUpdate;
+          const canvas = document.querySelector("#fireworks");
+          const ctx = canvas.getContext("2d");
+          ctx.setTransform(1, 0, 0, 1, 0, 0);
+          ctx.globalCompositeOperation = "source-over";
+          ctx.globalAlpha = 1;
+          ctx.clearRect(0, 0, canvas.width, canvas.height);
+        });
+      }
+      for (const side of [samples.outsideLeft, samples.outsideRight]) {
+        assert.ok(side[0] > 120 && side[2] > 120 && side[1] < 60, `fireworks should show over open snow: ${JSON.stringify(side)}`);
+      }
+      assert.ok(samples.inside[1] > samples.inside[0] && samples.inside[1] > samples.inside[2], `tree should cover the stripe: ${JSON.stringify(samples.inside)}`);
+      metrics.desktop.fireworkOcclusion = samples;
     });
 
     await step("desktop: 方向键每次切换 90°，转一圈回到正面", async () => {
@@ -606,6 +697,7 @@ async function runMobile() {
           controls: rect(".controls"),
           brand: rect(".brand"),
           worldOpacity: parseFloat(getComputedStyle(document.querySelector("#world")).opacity),
+          canopyOpacity: parseFloat(getComputedStyle(document.querySelector("#treeFront")).opacity),
           pageOverflowX: document.documentElement.scrollWidth - innerWidth,
           hasHud: !!document.querySelector(".orbit-hud, .compass, .hud-hint, #directionLabel, #orbitLeft, #orbitRight"),
           hasOldPrompt: document.body.innerText.includes("拖动 / 滚轮环顾") || document.body.innerText.includes("左右滑动看树"),
@@ -615,12 +707,15 @@ async function runMobile() {
       assert.ok(layout.controls.right <= 390);
       assert.ok(layout.brand.right <= layout.controls.left);
       assert.equal(layout.worldOpacity, 1);
+      assert.equal(layout.canopyOpacity, 1);
       assert.ok(layout.pageOverflowX <= 1);
       assert.equal(layout.hasHud, false);
       assert.equal(layout.hasOldPrompt, false);
       assert.equal(layout.greetingDisplay, "none");
       const s = await state(page);
       assert.equal(s.sceneReady, true);
+      assert.equal(s.webgl.layerMode, "ground");
+      assert.equal(s.webglLayers.canopy, "canopy");
       assert.ok(s.snowCount >= 70);
     });
 

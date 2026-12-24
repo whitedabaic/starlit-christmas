@@ -8,7 +8,9 @@
   var app = document.getElementById("app");
   var world = document.getElementById("world");
   var backdrop = new C.Backdrop(document.getElementById("backdrop"));
-  var tree = new C.TreeRenderer(document.getElementById("tree"), document.getElementById("overlay"));
+  var treeFrontCanvas = document.getElementById("treeFront");
+  var tree = new C.TreeRenderer(document.getElementById("tree"), document.getElementById("overlay"), "ground");
+  var canopy = new C.TreeRenderer(treeFrontCanvas, null, "canopy");
   var snow = new C.Snowfall(document.getElementById("snow"));
   var fireworks = new C.Fireworks(document.getElementById("fireworks"));
   var music = new C.MusicBox();
@@ -408,9 +410,13 @@
     var dpr = window.devicePixelRatio || 1;
     backdrop.resize(w, h, dpr);
     tree.resize(w, h, dpr);
+    canopy.resize(w, h, dpr);
     snow.resize(w, h, dpr);
     snow.reduced = reducedMotion;
     fireworks.resize(w, h, dpr);
+    var splitLayers = tree.ok && canopy.ok;
+    if (tree.ok) tree.layerMode = splitLayers ? "ground" : "full";
+    treeFrontCanvas.hidden = !splitLayers;
     if (!tree.ok) {
       webglFallback.hidden = false;
     } else {
@@ -471,8 +477,10 @@
     snow.shiftHorizontal(angleDelta);
 
     tree.setView(state.angle, state.tilt);
+    canopy.setView(state.angle, state.tilt);
     backdrop.draw(simTime);
     tree.render(simTime);
+    canopy.render(simTime);
     fireworks.update(dt, simTime);
     snow.draw(dt, simTime);
     updateDirection(state.angle);
@@ -535,6 +543,10 @@
         musicOn: !!state.musicOn,
         music: music.getDebugInfo(),
         webgl: tree.getDebugInfo(),
+        webglLayers: {
+          ground: tree.layerMode,
+          canopy: canopy.ok ? canopy.layerMode : "unavailable",
+        },
         fireworks: fireworks.getDebugInfo(),
         snowCount: snow.flakes.length,
         fps: state.fps,

@@ -92,14 +92,12 @@
     var trunkValues = [];
     var ornamentValues = [];
     var glowValues = [];
-    var snowValues = [];
     var counts = { needles: 0, trunk: 0, lights: 0, frost: 0, ornaments: 0, snowcaps: 0 };
 
     function add(x, y, z, color, size, phase, kind) {
       var target;
       if (kind === 0) target = trunkValues;
       else if (kind === 3) target = ornamentValues;
-      else if (kind === 4) target = snowValues;
       else target = glowValues;
       target.push(
         x,
@@ -132,9 +130,8 @@
       add(Math.cos(ta) * trr, ty, Math.sin(ta) * trr, tcol, 0.05 + rng() * 0.045, rng() * TAU, 0);
     }
 
-    // 36 tiers of snow and frost follow the bough layout. There are no green
-    // point sprites here: the solid foliage mesh is the only part that draws
-    // leaves.
+    // 36 tiers of tiny ice glints follow the bough layout. There are no green
+    // leaves or snow here: the solid foliage and its snow caps carry both.
     var levels = 36;
     for (var level = 0; level < levels; level++) {
       var lt = (level + 0.55) / levels;
@@ -161,72 +158,13 @@
             add(Math.cos(sangle) * sr, sy, Math.sin(sangle) * sr, scol, 0.042 + rng() * 0.027, rng() * TAU, 2);
           }
         }
-
-        // Just enough snow along the outer boughs to read as clumps resting on
-        // green branches. Green stays the dominant colour; white is the accent.
-        // These depth-tested sprites sit over the foliage and lights.
-        var snowChance = 0.13 + 0.3 * lt;
-        if (rng() < snowChance) {
-          var puffCount = 4 + Math.floor(rng() * 3);
-          var puffStart = 0.58 + rng() * 0.08;
-          for (var pi = 0; pi < puffCount; pi++) {
-            var pu = puffStart + (1.035 - puffStart) * (pi / (puffCount - 1));
-            var pr = startRadius + (endRadius - startRadius) * pu;
-            var pa = theta + fan * pu + (rng() - 0.5) * 0.075;
-            var py = tierY - droop * Math.pow(pu, 1.48) + 0.062 + (rng() - 0.5) * 0.032;
-            var prr = pr + (rng() - 0.5) * 0.09;
-            var pcol = mixColor([200, 224, 238], [247, 251, 253], 0.3 + rng() * 0.7);
-            add(
-              Math.cos(pa) * prr,
-              py,
-              Math.sin(pa) * prr,
-              pcol,
-              0.097 + rng() * 0.06,
-              rng() * TAU,
-              4
-            );
-          }
-
-          // One fuller clump near the tip reads as freshly gathered snow.
-          if (rng() < 0.32) {
-            var clumpR = endRadius - 0.06 + (rng() - 0.5) * 0.16;
-            var clumpA = theta + fan + (rng() - 0.5) * 0.1;
-            add(
-              Math.cos(clumpA) * clumpR,
-              tierY - droop + 0.095 + rng() * 0.035,
-              Math.sin(clumpA) * clumpR,
-              mixColor([214, 233, 244], [251, 253, 254], 0.5 + rng() * 0.4),
-              0.14 + rng() * 0.06,
-              rng() * TAU,
-              4
-            );
-          }
-        }
-      }
-
-      // A little loose snow dusting in the gaps between tiers.
-      for (var sf = 0; sf < 2; sf++) {
-        if (rng() < 0.16) {
-          var fa = rng() * TAU;
-          var fyr = tierY - 0.12 - rng() * 0.09;
-          var frr = radiusAt(fyr) * (0.76 + 0.23 * rng());
-          for (var fi = 0; fi < 2; fi++) {
-            var fangle = fa + (rng() - 0.5) * 0.09;
-            var fr2 = frr + (rng() - 0.5) * 0.07;
-            add(
-              Math.cos(fangle) * fr2,
-              fyr + (rng() - 0.5) * 0.06,
-              Math.sin(fangle) * fr2,
-              mixColor(SNOW_B, SNOW_A, rng()),
-              0.038 + rng() * 0.028,
-              rng() * TAU,
-              2
-            );
-          }
-        }
       }
     }
 
+    // Resume the saved random stream at the old light boundary. Removing the
+    // particle snow and building the caps in a separate stream must not shift
+    // the unchanged bulbs even a fraction of a unit.
+    rng = mulberry32(0x6b6180da);
     // Three golden light helices wind up the full height of the tree.
     var strands = 3;
     var perStrand = 126;
@@ -295,21 +233,10 @@
         rng() * TAU,
         1
       );
-
-      // A few baubles wear a little snow cap, like tiny snowmen hats.
-      if (rng() < 0.3) {
-        add(
-          Math.cos(oa) * (or - 0.012),
-          oy + osize * 0.58,
-          Math.sin(oa) * (or - 0.012),
-          mixColor([196, 220, 237], [244, 250, 253], 0.3 + rng() * 0.6),
-          osize * (0.4 + rng() * 0.16),
-          rng() * TAU,
-          4
-        );
-      }
     }
 
+    // Keep the existing ground glints in their original positions too.
+    rng = mulberry32(0x668eb691);
     // Fine ice crystals scattered over the snowfield. They ride the same
     // depth-tested additive pass as the tree's frost, so the drifts sparkle
     // as the camera moves without needing another texture or shader.
@@ -337,8 +264,6 @@
       ornamentCount: ornamentValues.length / 9,
       glowData: new Float32Array(glowValues),
       glowCount: glowValues.length / 9,
-      snowData: new Float32Array(snowValues),
-      snowCount: snowValues.length / 9,
       counts: counts,
     };
   }
@@ -504,18 +429,23 @@
   var LIGHT_Y_SPAN = TREE_TOP_Y - TREE_BASE_Y - 1.12;
   var FOLIAGE_Y_START = 0.68;
   var FOLIAGE_Y_END = 9.48;
-  var FOLIAGE_SCALE = 0.82;
-  // The lowest boughs carry a wider, leafier skirt. This reach fades out
-  // over the lower 42% of the tree so the crown keeps its original profile.
-  var FOLIAGE_LOWER_REACH = 0.17;
+  // The foliage reaches the three unchanged light helices instead of leaving
+  // the bulbs hovering outside the silhouette. The boughs flare a little at
+  // the foot and again around the crown, while the middle stays lean.
+  var FOLIAGE_SCALE = 1.0;
+  var FOLIAGE_LOWER_REACH = 0.05;
   var FOLIAGE_LOWER_SPAN = 0.42;
   var FOLIAGE_LOWER_CURVE = 1.35;
   var FOLIAGE_LOWER_LOBES = 7;
+  var FOLIAGE_TOP_REACH = 0.28;
+  var FOLIAGE_TOP_START = 0.68;
+  var FOLIAGE_TOP_CURVE = 1.4;
 
   function foliageScaleAt(y) {
     var t = clamp((y - FOLIAGE_Y_START) / (FOLIAGE_Y_END - FOLIAGE_Y_START), 0, 1);
     var skirt = Math.pow(Math.max(0, 1 - t / FOLIAGE_LOWER_SPAN), FOLIAGE_LOWER_CURVE);
-    return FOLIAGE_SCALE + FOLIAGE_LOWER_REACH * skirt;
+    var crown = Math.pow(clamp((t - FOLIAGE_TOP_START) / (1 - FOLIAGE_TOP_START), 0, 1), FOLIAGE_TOP_CURVE);
+    return FOLIAGE_SCALE + FOLIAGE_LOWER_REACH * skirt + FOLIAGE_TOP_REACH * crown;
   }
 
   // The spiral lights illuminate nearby foliage too. This cheap analytic
@@ -544,7 +474,10 @@
   // The lower tiers fan out further and carry extra lobes for a fuller skirt.
   function buildFoliage() {
     var rng = mulberry32(0x5eedf011);
+    var snowRng = mulberry32(0x5eed5a0);
     var vertices = [];
+    var snowVertices = [];
+    var snowClusters = 0;
     var TIER_COUNT = 30;
     var yStart = FOLIAGE_Y_START;
     var yEnd = FOLIAGE_Y_END;
@@ -553,6 +486,9 @@
     var mid = [14, 77, 31];
     var light = [39, 121, 47];
     var tip = [66, 154, 59];
+    var snowBlue = [162, 197, 220];
+    var snowWhite = [234, 244, 248];
+    var SNOW_LIFT = 0.042;
 
     function pushVertex(x, y, z, color, tint, warmBoost) {
       var r = Math.hypot(x, z) || 0.0001;
@@ -579,6 +515,53 @@
       pushVertex(a[0], a[1], a[2], a[3], a[4], a[5]);
       pushVertex(b[0], b[1], b[2], b[3], b[4], b[5]);
       pushVertex(c[0], c[1], c[2], c[3], c[4], c[5]);
+    }
+
+    // A snow cap is a thin shell lifted just off the sloping upper side of a
+    // bough. It uses the same normal/lighting layout as the leaves, so it wraps
+    // the same zigzag folds instead of hovering as sprites in front of them.
+    function pushSnowVertex(b, t, f, coverage) {
+      var x = lerp(b[0], t[0], f);
+      var y = lerp(b[1], t[1], f);
+      var z = lerp(b[2], t[2], f);
+      var r = Math.hypot(x, z) || 0.0001;
+      var nx = (x / r) * 0.84;
+      var ny = 0.54;
+      var nz = (z / r) * 0.84;
+      var nl = Math.hypot(nx, ny, nz) || 1;
+      nx /= nl;
+      ny /= nl;
+      nz /= nl;
+      x += nx * SNOW_LIFT;
+      y += ny * SNOW_LIFT;
+      z += nz * SNOW_LIFT;
+      var tone = clamp(0.96 - f * 0.5 + (snowRng() - 0.5) * 0.14, 0.25, 1);
+      var snowCol = mixColor(snowBlue, snowWhite, tone);
+      var shade = 0.9 + snowRng() * 0.13;
+      // Fade the cap's rim from the leaf colour into snow. At coverage 0 this
+      // vertex matches the foliage underneath, so the white patch has a soft
+      // frosted edge instead of looking like a cut-out paper zigzag.
+      var leafCol = mixColor(b[3], t[3], f);
+      var leafShade = lerp(b[4], t[4], f);
+      var warmFade = 1 - coverage * 0.68;
+      snowVertices.push(
+        x,
+        y,
+        z,
+        nx,
+        ny,
+        nz,
+        clamp(lerp((leafCol[0] * leafShade) / 255, (snowCol[0] * shade) / 255, coverage), 0, 1),
+        clamp(lerp((leafCol[1] * leafShade) / 255, (snowCol[1] * shade) / 255, coverage), 0, 1),
+        clamp(lerp((leafCol[2] * leafShade) / 255, (snowCol[2] * shade) / 255, coverage), 0, 1),
+        clamp(lightProximityAt(x, y, z) * warmFade, 0, 1)
+      );
+    }
+
+    function addSnowTri(b0, t0, f0, c0, b1, t1, f1, c1, b2, t2, f2, c2) {
+      pushSnowVertex(b0, t0, f0, c0);
+      pushSnowVertex(b1, t1, f1, c1);
+      pushSnowVertex(b2, t2, f2, c2);
     }
 
     for (var i = 0; i < TIER_COUNT; i++) {
@@ -633,6 +616,51 @@
         addTri(top[q], bottom[q], bottom[next]);
         addTri(top[q], bottom[next], top[next]);
       }
+
+      // Separate soft, tapered snow patches from the green boughs. Each
+      // patch spans a short run of sectors, bulges out in the middle and
+      // feathers to nothing at both ends, so it reads as snow lying on a
+      // fold rather than as a continuous zigzag stripe or a point sprite.
+      var snowF = new Float32Array(2 * lobes);
+      var snowCov = new Float32Array(2 * lobes);
+      var snowSectors = new Uint8Array(2 * lobes);
+      var snowChance = 0.08 + 0.06 * (0.5 + 0.5 * Math.sin(i * 1.31 + 0.6));
+      for (var sq = 0; sq < 2 * lobes; ) {
+        if (snowRng() >= snowChance) {
+          sq++;
+          continue;
+        }
+        var run = 2 + Math.floor(snowRng() * 4);
+        var len = Math.min(run, 2 * lobes - sq);
+        if (len < 2) break;
+        var maxF = 0.48 + snowRng() * 0.25;
+        for (var sj = 0; sj <= len; sj++) {
+          var u = sj / len;
+          var bulge = Math.pow(Math.sin(Math.PI * u), 0.8);
+          snowF[sq + sj] = maxF * bulge * (sj > 0 && sj < len ? 0.86 + snowRng() * 0.28 : 1);
+          snowCov[sq + sj] = sj > 0 && sj < len
+            ? Math.min(1, Math.pow(bulge, 0.28) * (0.96 + snowRng() * 0.08))
+            : 0;
+        }
+        for (var ss = 0; ss < len; ss++) snowSectors[sq + ss] = 1;
+        snowClusters++;
+        sq += len + 1;
+      }
+
+      for (var sq = 0; sq < 2 * lobes; sq++) {
+        if (!snowSectors[sq]) continue;
+        var sn = (sq + 1) % (2 * lobes);
+        addSnowTri(
+          bottom[sq], top[sq], 0, snowCov[sq],
+          bottom[sq], top[sq], snowF[sq], snowCov[sq],
+          bottom[sn], top[sn], snowF[sn], snowCov[sn]
+        );
+        addSnowTri(
+          bottom[sq], top[sq], 0, snowCov[sq],
+          bottom[sn], top[sn], snowF[sn], snowCov[sn],
+          bottom[sn], top[sn], 0, snowCov[sn]
+        );
+      }
     }
 
     // Small cap closes the tip under the snow and star.
@@ -660,9 +688,14 @@
       data: new Float32Array(vertices),
       vertexCount: vertices.length / 10,
       triangleCount: vertices.length / 30,
+      snowData: new Float32Array(snowVertices),
+      snowVertexCount: snowVertices.length / 10,
+      snowTriangleCount: snowVertices.length / 30,
+      snowClusters: snowClusters,
       tiers: TIER_COUNT,
       scale: FOLIAGE_SCALE,
       bottomScale: foliageScaleAt(FOLIAGE_Y_START),
+      topScale: foliageScaleAt(FOLIAGE_Y_END),
       bottomLobes: Math.round(19 + FOLIAGE_LOWER_LOBES),
       maxRadius: maxRadius,
     };
@@ -921,10 +954,11 @@
   // TreeRenderer
   // ---------------------------------------------------------------------------
 
-  function TreeRenderer(canvas, overlayCanvas) {
+  function TreeRenderer(canvas, overlayCanvas, layerMode) {
     this.canvas = canvas;
     this.overlay = overlayCanvas;
-    this.overlayCtx = overlayCanvas.getContext("2d");
+    this.overlayCtx = overlayCanvas ? overlayCanvas.getContext("2d") : null;
+    this.layerMode = layerMode || "full";
     this.gl = null;
     this.ok = false;
     this.renderer = "";
@@ -998,6 +1032,25 @@
     return { vao: vao, vbo: vbo };
   };
 
+  TreeRenderer.prototype._createFoliageVao = function (gl, data) {
+    var vao = gl.createVertexArray();
+    gl.bindVertexArray(vao);
+    var vbo = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, vbo);
+    gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW);
+    var stride = 10 * 4;
+    gl.enableVertexAttribArray(0);
+    gl.vertexAttribPointer(0, 3, gl.FLOAT, false, stride, 0);
+    gl.enableVertexAttribArray(1);
+    gl.vertexAttribPointer(1, 3, gl.FLOAT, false, stride, 3 * 4);
+    gl.enableVertexAttribArray(2);
+    gl.vertexAttribPointer(2, 3, gl.FLOAT, false, stride, 6 * 4);
+    gl.enableVertexAttribArray(3);
+    gl.vertexAttribPointer(3, 1, gl.FLOAT, false, stride, 9 * 4);
+    gl.bindVertexArray(null);
+    return { vao: vao, vbo: vbo };
+  };
+
   TreeRenderer.prototype._initGL = function () {
     try {
       var gl = this.gl;
@@ -1024,15 +1077,12 @@
       var trunkBuffers = this._createPointVao(gl, this.geometry.trunkData);
       var ornamentBuffers = this._createPointVao(gl, this.geometry.ornamentData);
       var glowBuffers = this._createPointVao(gl, this.geometry.glowData);
-      var snowBuffers = this._createPointVao(gl, this.geometry.snowData);
       this.trunkVao = trunkBuffers.vao;
       this.trunkVbo = trunkBuffers.vbo;
       this.ornamentVao = ornamentBuffers.vao;
       this.ornamentVbo = ornamentBuffers.vbo;
       this.glowVao = glowBuffers.vao;
       this.glowVbo = glowBuffers.vbo;
-      this.snowVao = snowBuffers.vao;
-      this.snowVbo = snowBuffers.vbo;
 
       var tvao = gl.createVertexArray();
       gl.bindVertexArray(tvao);
@@ -1052,23 +1102,12 @@
       this.terrainVbo = tvbo;
       this.terrainIbo = tibo;
 
-      var fvao = gl.createVertexArray();
-      gl.bindVertexArray(fvao);
-      var fvbo = gl.createBuffer();
-      gl.bindBuffer(gl.ARRAY_BUFFER, fvbo);
-      gl.bufferData(gl.ARRAY_BUFFER, this.foliage.data, gl.STATIC_DRAW);
-      var foliageStride = 10 * 4;
-      gl.enableVertexAttribArray(0);
-      gl.vertexAttribPointer(0, 3, gl.FLOAT, false, foliageStride, 0);
-      gl.enableVertexAttribArray(1);
-      gl.vertexAttribPointer(1, 3, gl.FLOAT, false, foliageStride, 3 * 4);
-      gl.enableVertexAttribArray(2);
-      gl.vertexAttribPointer(2, 3, gl.FLOAT, false, foliageStride, 6 * 4);
-      gl.enableVertexAttribArray(3);
-      gl.vertexAttribPointer(3, 1, gl.FLOAT, false, foliageStride, 9 * 4);
-      gl.bindVertexArray(null);
-      this.foliageVao = fvao;
-      this.foliageVbo = fvbo;
+      var foliageBuffers = this._createFoliageVao(gl, this.foliage.data);
+      var snowBuffers = this._createFoliageVao(gl, this.foliage.snowData);
+      this.foliageVao = foliageBuffers.vao;
+      this.foliageVbo = foliageBuffers.vbo;
+      this.snowVao = snowBuffers.vao;
+      this.snowVbo = snowBuffers.vbo;
 
       // Point-cloud uniforms
       this.uniforms.viewProj = gl.getUniformLocation(this.program, "uViewProj");
@@ -1118,8 +1157,10 @@
     var pixelH = Math.round(h * dpr);
     this.canvas.width = pixelW;
     this.canvas.height = pixelH;
-    this.overlay.width = pixelW;
-    this.overlay.height = pixelH;
+    if (this.overlay) {
+      this.overlay.width = pixelW;
+      this.overlay.height = pixelH;
+    }
 
     var aspect = w / h;
     var dist = Math.max(20.8, 3.5 / (0.78 * this.tanHalf * aspect) + 2.4);
@@ -1186,23 +1227,7 @@
     };
   };
 
-  TreeRenderer.prototype.render = function (time) {
-    if (!this.ok || this.contextLost) return;
-    var gl = this.gl;
-    var pixelW = this.canvas.width;
-    var pixelH = this.canvas.height;
-    gl.viewport(0, 0, pixelW, pixelH);
-    gl.depthMask(true);
-    gl.clearColor(0, 0, 0, 0);
-    gl.clearDepth(1);
-    gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
-    gl.enable(gl.BLEND);
-    gl.enable(gl.DEPTH_TEST);
-    gl.depthFunc(gl.LEQUAL);
-    gl.disable(gl.CULL_FACE);
-
-    // 1. Solid 3D snowfield (premultiplied alpha, fades into the sky at the
-    //    horizon, leaves depth for snow caps and low boughs).
+  TreeRenderer.prototype._drawTerrain = function (gl, time, depthOnly) {
     gl.useProgram(this.terrainProgram);
     gl.bindVertexArray(this.terrainVao);
     gl.uniformMatrix4fv(this.terrainUniforms.viewProj, false, this.viewProj);
@@ -1211,10 +1236,14 @@
     gl.uniform1f(this.terrainUniforms.time, time);
     gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
     gl.depthMask(true);
+    if (depthOnly) gl.colorMask(false, false, false, false);
     gl.drawElements(gl.TRIANGLES, this.terrain.triangleCount * 3, gl.UNSIGNED_SHORT, 0);
+    if (depthOnly) gl.colorMask(true, true, true, true);
+  };
 
-    // 2. Solid tiered evergreen foliage. Opaque geometry gives the tree a
-    //    real pine silhouette and catches the warm light ribbon on its boughs.
+  TreeRenderer.prototype._drawTree = function (gl, time) {
+    // Solid tiered evergreen foliage. Opaque geometry gives the tree a real
+    // pine silhouette and catches the warm light ribbon on its boughs.
     gl.useProgram(this.foliageProgram);
     gl.bindVertexArray(this.foliageVao);
     gl.uniformMatrix4fv(this.foliageUniforms.viewProj, false, this.viewProj);
@@ -1224,43 +1253,67 @@
     gl.depthMask(true);
     gl.drawArrays(gl.TRIANGLES, 0, this.foliage.vertexCount);
 
-    // 3. Point passes use the shared tree shader.
+    // Snow caps are opaque mesh shells draped over the same bough folds.
+    // They share the foliage lighting and write depth, so there is no
+    // particle snow left to float in front of the canopy.
+    gl.bindVertexArray(this.snowVao);
+    gl.drawArrays(gl.TRIANGLES, 0, this.foliage.snowVertexCount);
+
+    // Point passes use the shared tree shader.
     gl.useProgram(this.program);
     gl.uniformMatrix4fv(this.uniforms.viewProj, false, this.viewProj);
     gl.uniform1f(this.uniforms.sizeScale, this.dpr * (this.h * 0.5) / this.tanHalf);
     gl.uniform1f(this.uniforms.time, time);
     gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
-    // 3a. The brown trunk is the only kind-0 sprite left. The canopy itself
-    //     has no green needle particle pass.
+    // The brown trunk is the only kind-0 sprite left. The canopy itself has
+    // no green needle particle pass.
     gl.depthMask(false);
     gl.bindVertexArray(this.trunkVao);
     gl.drawArrays(gl.POINTS, 0, this.geometry.trunkCount);
 
-    // 4. Snow pillows sit on top of foliage and write depth, so lights and
-    //    baubles behind a snow clump are properly buried.
-    gl.depthMask(true);
-    gl.bindVertexArray(this.snowVao);
-    gl.drawArrays(gl.POINTS, 0, this.geometry.snowCount);
-
-    // 5. Glossy baubles in front of the snow.
+    // Glossy baubles.
     gl.depthMask(false);
     gl.bindVertexArray(this.ornamentVao);
     gl.drawArrays(gl.POINTS, 0, this.geometry.ornamentCount);
 
-    // 6. Bulbs, frost sparkles and ground glints are additive light. Depth is
-    //    still tested against foliage, snow and ground, but never written.
+    // Bulbs, frost sparkles and ground glints are additive light. Depth is
+    // still tested against foliage, snow and ground, but never written.
     gl.blendFuncSeparate(gl.ONE, gl.ONE, gl.ZERO, gl.ONE);
     gl.bindVertexArray(this.glowVao);
     gl.drawArrays(gl.POINTS, 0, this.geometry.glowCount);
     gl.bindVertexArray(null);
     gl.depthMask(true);
     gl.disable(gl.DEPTH_TEST);
+  };
 
-    this._renderOverlay(time);
+  TreeRenderer.prototype.render = function (time) {
+    if (!this.ok || this.contextLost) return;
+    var gl = this.gl;
+    gl.viewport(0, 0, this.canvas.width, this.canvas.height);
+    gl.colorMask(true, true, true, true);
+    gl.depthMask(true);
+    gl.clearColor(0, 0, 0, 0);
+    gl.clearDepth(1);
+    gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+    gl.enable(gl.BLEND);
+    gl.enable(gl.DEPTH_TEST);
+    gl.depthFunc(gl.LEQUAL);
+    gl.disable(gl.CULL_FACE);
+
+    // Ground layer: the opaque snowfield below the fireworks.
+    if (this.layerMode !== "canopy") this._drawTerrain(gl, time, false);
+
+    // Canopy layer: depth-test against the snowfield without repainting it,
+    // then draw the opaque tree above the firework canvas.
+    if (this.layerMode === "canopy") this._drawTerrain(gl, time, true);
+    if (this.layerMode !== "ground") this._drawTree(gl, time);
+
+    if (this.overlayCtx && this.layerMode !== "canopy") this._renderOverlay(time);
   };
 
   TreeRenderer.prototype._renderOverlay = function (time) {
     var ctx = this.overlayCtx;
+    if (!ctx) return;
     var w = this.w;
     var h = this.h;
     var dpr = this.dpr;
@@ -1364,18 +1417,18 @@
   TreeRenderer.prototype.getDebugInfo = function () {
     return {
       ok: this.ok,
+      layerMode: this.layerMode,
       renderer: this.renderer,
       reason: this.reason,
       pointCount:
         this.geometry.trunkCount +
         this.geometry.ornamentCount +
-        this.geometry.glowCount +
-        this.geometry.snowCount,
+        this.geometry.glowCount,
       foliagePointCount:
         this.geometry.ornamentCount + this.geometry.glowCount,
       trunkPointCount: this.geometry.trunkCount,
       needlePointCount: 0,
-      snowPointCount: this.geometry.snowCount,
+      snowPointCount: 0,
       counts: this.geometry.counts,
       terrain: {
         vertices: this.terrain.vertexCount,
@@ -1388,8 +1441,14 @@
         tiers: this.foliage.tiers,
         scale: this.foliage.scale,
         bottomScale: this.foliage.bottomScale,
+        topScale: this.foliage.topScale,
         bottomLobes: this.foliage.bottomLobes,
         maxRadius: this.foliage.maxRadius,
+        snowCaps: {
+          vertices: this.foliage.snowVertexCount,
+          triangles: this.foliage.snowTriangleCount,
+          clusters: this.foliage.snowClusters,
+        },
       },
       width: this.w,
       height: this.h,
