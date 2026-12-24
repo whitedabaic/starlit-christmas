@@ -72,47 +72,9 @@
 
     <p class="side-note scene-ui" aria-hidden="true">今夜有雪 · 宜许愿</p>
 
-    <section class="orbit-hud scene-ui" aria-label="环顾圣诞树">
-      <div class="hud-main">
-        <button class="orbit-step" id="orbitLeft" type="button" aria-label="向左转，查看圣诞树左侧" title="向左转">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m14.5 5.5-6.5 6.5 6.5 6.5"/></svg>
-        </button>
-
-        <div class="compass" aria-hidden="true">
-          <span class="compass-label label-front is-active">前</span>
-          <span class="compass-label label-right">右</span>
-          <span class="compass-label label-back">后</span>
-          <span class="compass-label label-left">左</span>
-          <svg class="compass-ring" viewBox="0 0 80 80">
-            <circle cx="40" cy="40" r="32" fill="none" stroke="currentColor" stroke-opacity=".42" stroke-width="4.5" stroke-dasharray="1 7.4"/>
-            <circle cx="40" cy="40" r="22" fill="none" stroke="currentColor" stroke-opacity=".2" stroke-width=".8"/>
-            <g id="compassNeedle">
-              <path d="M40 13 45 40 40 35.5 35 40Z" fill="currentColor"/>
-              <path d="M40 67 36.5 40 40 44.5 43.5 40Z" fill="currentColor" opacity=".3"/>
-            </g>
-            <circle cx="40" cy="40" r="2.6" fill="#f8dfaa" stroke="#0a2228" stroke-width="1"/>
-          </svg>
-        </div>
-
-        <div class="view-readout" aria-live="polite" aria-atomic="true">
-          <span class="view-kicker">CURRENT VIEW</span>
-          <strong id="directionLabel">正面</strong>
-          <span id="directionEnglish">FRONT VIEW</span>
-        </div>
-
-        <button class="orbit-step" id="orbitRight" type="button" aria-label="向右转，查看圣诞树右侧" title="向右转">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9.5 5.5 6.5 6.5-6.5 6.5"/></svg>
-        </button>
-      </div>
-      <p class="hud-hint">
-        <span class="hint-fine">拖动 / 滚轮环顾 · 轻点夜空放烟花</span>
-        <span class="hint-coarse">左右滑动看树 · 轻点夜空放烟花</span>
-      </p>
-    </section>
-
     <div id="liveRegion" class="sr-only" aria-live="polite" aria-atomic="true"></div>
     <p id="interactionHelp" class="sr-only">
-      贺卡关闭后，在屏幕内左右拖动或横向滑动可以 360 度环顾圣诞树；滚动鼠标滚轮、使用左右方向键或下方的左右按钮也能切换方向。
+      贺卡关闭后，在屏幕内左右拖动或横向滑动可以 360 度环顾圣诞树；滚动鼠标滚轮、使用左右方向键也能切换方向。
       上下拖动可以改变观看高度。轻点夜空或按空格键可以放烟花，按 M 键开关八音盒音乐。
     </p>
 

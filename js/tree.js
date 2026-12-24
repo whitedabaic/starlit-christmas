@@ -90,10 +90,12 @@
   function buildGeometry() {
     var rng = mulberry32(0xdec25a);
     var values = [];
-    var counts = { needles: 0, lights: 0, frost: 0, ornaments: 0 };
+    var snowValues = [];
+    var counts = { needles: 0, lights: 0, frost: 0, ornaments: 0, snowcaps: 0 };
 
     function add(x, y, z, color, size, phase, kind) {
-      values.push(
+      var target = kind === 4 ? snowValues : values;
+      target.push(
         x,
         y,
         z,
@@ -107,7 +109,8 @@
       if (kind === 0) counts.needles++;
       else if (kind === 1) counts.lights++;
       else if (kind === 2) counts.frost++;
-      else counts.ornaments++;
+      else if (kind === 3) counts.ornaments++;
+      else counts.snowcaps++;
     }
 
     var NEEDLE_LOW = [7, 45, 32];
@@ -126,8 +129,8 @@
       add(Math.cos(ta) * trr, ty, Math.sin(ta) * trr, tcol, 0.05 + rng() * 0.045, rng() * TAU, 0);
     }
 
-    // 36 bough tiers. Each tier has radial branches, side twigs, and occasional
-    // frost gathered towards the outer needles.
+    // 36 bough tiers. Each tier has radial branches, side twigs, needle fans,
+    // and thick pillows of snow resting on the upper side of many boughs.
     var levels = 36;
     for (var level = 0; level < levels; level++) {
       var lt = (level + 0.55) / levels;
@@ -228,22 +231,63 @@
           }
         }
 
-        // Snow caught on the outer half of some boughs.
-        if (rng() < 0.18) {
+        // Little ice crystals glinting at the outer tips.
+        if (rng() < 0.065) {
           for (var q = 0; q < 3; q++) {
             var su = 0.74 + q * 0.095 + (rng() - 0.5) * 0.05;
             var sr = startRadius + (endRadius - startRadius) * su;
             var sangle = theta + fan * su + (rng() - 0.5) * 0.07;
             var sy = tierY - droop * Math.pow(su, 1.48) + 0.038 + rng() * 0.06;
             var scol = mixColor(SNOW_B, SNOW_A, rng());
-            add(Math.cos(sangle) * sr, sy, Math.sin(sangle) * sr, scol, 0.05 + rng() * 0.032, rng() * TAU, 2);
+            add(Math.cos(sangle) * sr, sy, Math.sin(sangle) * sr, scol, 0.042 + rng() * 0.027, rng() * TAU, 2);
+          }
+        }
+
+        // A thick ribbon of snow lying along the upper half of most boughs.
+        // These are real depth-tested sprites, so they visibly cover the
+        // needles and lights behind them instead of merely adding sparkle.
+        var snowChance = 0.12 + 0.42 * lt;
+        if (rng() < snowChance) {
+          var puffCount = 5 + Math.floor(rng() * 3);
+          var puffStart = 0.56 + rng() * 0.09;
+          for (var pi = 0; pi < puffCount; pi++) {
+            var pu = puffStart + (1.035 - puffStart) * (pi / (puffCount - 1));
+            var pr = startRadius + (endRadius - startRadius) * pu;
+            var pa = theta + fan * pu + (rng() - 0.5) * 0.075;
+            var py = tierY - droop * Math.pow(pu, 1.48) + 0.062 + (rng() - 0.5) * 0.032;
+            var prr = pr + (rng() - 0.5) * 0.09;
+            var pcol = mixColor([186, 217, 234], [237, 247, 251], 0.25 + rng() * 0.7);
+            add(
+              Math.cos(pa) * prr,
+              py,
+              Math.sin(pa) * prr,
+              pcol,
+              0.098 + rng() * 0.065,
+              rng() * TAU,
+              4
+            );
+          }
+
+          // One fuller clump near the tip reads as freshly gathered snow.
+          if (rng() < 0.27) {
+            var clumpR = endRadius - 0.06 + (rng() - 0.5) * 0.16;
+            var clumpA = theta + fan + (rng() - 0.5) * 0.1;
+            add(
+              Math.cos(clumpA) * clumpR,
+              tierY - droop + 0.095 + rng() * 0.035,
+              Math.sin(clumpA) * clumpR,
+              mixColor([199, 227, 240], [244, 250, 252], 0.5 + rng() * 0.4),
+              0.145 + rng() * 0.06,
+              rng() * TAU,
+              4
+            );
           }
         }
       }
 
-      // Small frost clusters sprinkled over the surface.
+      // A little loose snow dusting in the gaps between tiers.
       for (var sf = 0; sf < 2; sf++) {
-        if (rng() < 0.6) {
+        if (rng() < 0.28) {
           var fa = rng() * TAU;
           var fyr = tierY - 0.12 - rng() * 0.09;
           var frr = radiusAt(fyr) * (0.76 + 0.23 * rng());
@@ -255,7 +299,7 @@
               fyr + (rng() - 0.5) * 0.06,
               Math.sin(fangle) * fr2,
               mixColor(SNOW_B, SNOW_A, rng()),
-              0.046 + rng() * 0.036,
+              0.038 + rng() * 0.028,
               rng() * TAU,
               2
             );
@@ -271,6 +315,17 @@
       var tipA = rng() * TAU;
       var tipCol = mixColor(NEEDLE_MID, NEEDLE_BRIGHT, 0.35 + rng() * 0.55);
       add(Math.cos(tipA) * tipR, tipY, Math.sin(tipA) * tipR, tipCol, 0.045 + rng() * 0.027, rng() * TAU, 0);
+      if (rng() < 0.28) {
+        add(
+          Math.cos(tipA) * (tipR + 0.02),
+          tipY + 0.045,
+          Math.sin(tipA) * (tipR + 0.02),
+          mixColor([192, 223, 238], [241, 249, 252], rng()),
+          0.06 + rng() * 0.042,
+          rng() * TAU,
+          4
+        );
+      }
     }
 
     // Three golden light helices wind up the full height of the tree.
@@ -339,12 +394,196 @@
         rng() * TAU,
         1
       );
+
+      // Plenty of baubles wear a little snow cap, like tiny snowmen hats.
+      if (rng() < 0.4) {
+        add(
+          Math.cos(oa) * (or - 0.012),
+          oy + osize * 0.58,
+          Math.sin(oa) * (or - 0.012),
+          mixColor([182, 214, 231], [238, 247, 251], 0.3 + rng() * 0.6),
+          osize * (0.44 + rng() * 0.19),
+          rng() * TAU,
+          4
+        );
+      }
+    }
+
+    // Fine ice crystals scattered over the snowfield. They ride the same
+    // depth-tested additive pass as the tree's frost, so the drifts sparkle
+    // as the camera moves without needing another texture or shader.
+    for (var glint = 0; glint < 720; glint++) {
+      var glintR = 2.6 + Math.pow(rng(), 0.85) * 24;
+      var glintA = rng() * TAU;
+      var glintX = Math.cos(glintA) * glintR;
+      var glintZ = Math.sin(glintA) * glintR;
+      var glintY = terrainHeight(glintX, glintZ) + 0.032;
+      add(
+        glintX,
+        glintY,
+        glintZ,
+        mixColor([168, 204, 226], [225, 240, 248], rng()),
+        0.034 + rng() * 0.04,
+        rng() * TAU,
+        2
+      );
     }
 
     return {
       data: new Float32Array(values),
       count: values.length / 9,
+      snowData: new Float32Array(snowValues),
+      snowCount: snowValues.length / 9,
       counts: counts,
+    };
+  }
+
+  // ---------------------------------------------------------------------------
+  // Snow terrain
+  // ---------------------------------------------------------------------------
+
+  function smoothStep(edge0, edge1, value) {
+    var t = clamp((value - edge0) / (edge1 - edge0), 0, 1);
+    return t * t * (3 - 2 * t);
+  }
+
+  function terrainHash(ix, iz) {
+    var n = Math.sin(ix * 127.1 + iz * 311.7 + 17.0) * 43758.5453;
+    return n - Math.floor(n);
+  }
+
+  function terrainNoise(x, z) {
+    var ix = Math.floor(x);
+    var iz = Math.floor(z);
+    var fx = x - ix;
+    var fz = z - iz;
+    var ux = fx * fx * (3 - 2 * fx);
+    var uz = fz * fz * (3 - 2 * fz);
+    var a = terrainHash(ix, iz);
+    var b = terrainHash(ix + 1, iz);
+    var c = terrainHash(ix, iz + 1);
+    var d = terrainHash(ix + 1, iz + 1);
+    return lerp(lerp(a, b, ux), lerp(c, d, ux), uz);
+  }
+
+  function terrainDrift(x, z) {
+    return (
+      terrainNoise(x, z) * 0.6 +
+      terrainNoise(x * 2.07 + 5.2, z * 2.07 - 1.7) * 0.3 +
+      terrainNoise(x * 4.3 - 2.1, z * 4.3 + 7.7) * 0.1
+    );
+  }
+
+  // A continuous 3D snowfield. The central drift is built from the same
+  // conical, tiered silhouette as the tree: its scalloped rim repeats the
+  // bough outline, and soft terraces follow the spacing of the branch tiers.
+  // Beyond it, broad wind drifts roll out to a foggy horizon.
+  function terrainHeight(x, z) {
+    var r = Math.hypot(x, z);
+    var th = Math.atan2(z, x);
+    var rim =
+      5.55 +
+      0.26 * Math.sin(th * 9 + 0.4) +
+      0.15 * Math.sin(th * 17 - 1.1) +
+      0.1 * Math.sin(th * 5 + 2.0) +
+      0.32 * (terrainNoise(Math.cos(th) * 1.8 + 3.1, Math.sin(th) * 1.8 - 0.7) - 0.5);
+    var q = clamp(r / rim, 0, 1);
+    var fall = 1 - q * q * (3 - 2 * q);
+    var h = 0.49 * fall;
+
+    // Tree-shaped snow terraces; warped phases keep the rings organic.
+    var ringPhase = r + 0.16 * Math.sin(th * 7 + 0.5) + 0.065 * Math.sin(th * 13 + r * 0.9);
+    var ringWindow = smoothStep(0.8, 1.5, r) * (1 - smoothStep(3.55, 4.95, r));
+    h += 0.06 * Math.sin((ringPhase - 0.72) * 4.4) * ringWindow;
+
+    // A low apron of snow that has slipped off the lowest boughs.
+    var apronR =
+      6.55 +
+      0.42 * Math.sin(th * 3 + 0.6) +
+      0.22 * Math.sin(th * 8 - 1.5) +
+      0.55 * (terrainNoise(Math.cos(th) * 1.5 - 4.2, Math.sin(th) * 1.5 + 2.6) - 0.5);
+    var apron = Math.exp(-Math.pow((r - (apronR - 1.35)) / 1.3, 2));
+    h += 0.155 * apron * (0.82 + 0.18 * Math.sin(th * 4 + 1.3));
+
+    // Wind-sculpted mid-ground drifts.
+    var driftZone = smoothStep(4.8, 12, r);
+    h += driftZone * (terrainDrift(x * 0.22 + 7.1, z * 0.22 - 2.4) - 0.5) * 0.16;
+
+    // Wide, low dunes far away.
+    var farZone = smoothStep(10, 44, r);
+    h += farZone * (terrainDrift(x * 0.07 + 1.6, z * 0.07 + 4.2) - 0.5) * 0.42;
+    return h + 0.035;
+  }
+
+  function terrainNormal(x, z, out) {
+    var e = 0.075;
+    var hl = terrainHeight(x - e, z);
+    var hr = terrainHeight(x + e, z);
+    var hd = terrainHeight(x, z - e);
+    var hu = terrainHeight(x, z + e);
+    var nx = hl - hr;
+    var ny = 2 * e;
+    var nz = hd - hu;
+    var len = Math.hypot(nx, ny, nz) || 1;
+    out[0] = nx / len;
+    out[1] = ny / len;
+    out[2] = nz / len;
+  }
+
+  function buildTerrain() {
+    var SEGMENTS = 160;
+    var radii = [
+      0, 0.45, 0.9, 1.35, 1.8, 2.25, 2.7, 3.1, 3.45, 3.8, 4.15, 4.5, 4.85, 5.2,
+      5.6, 6.05, 6.55, 7.15, 7.9, 8.8, 9.9, 11.2, 12.8, 14.8, 17.4, 20.7, 24.7,
+      29.5, 35.3, 42.2, 50.5, 60.4, 72, 85, 100, 120,
+    ];
+    var ringCount = radii.length;
+    var positions = new Float32Array(ringCount * SEGMENTS * 6);
+    var indices = new Uint16Array((ringCount - 1) * SEGMENTS * 6);
+    var normal = [0, 1, 0];
+    var v = 0;
+    for (var j = 0; j < ringCount; j++) {
+      var r = radii[j];
+      for (var i = 0; i < SEGMENTS; i++) {
+        var theta = (i / SEGMENTS) * TAU;
+        var x = Math.cos(theta) * r;
+        var z = Math.sin(theta) * r;
+        var y = terrainHeight(x, z);
+        terrainNormal(x, z, normal);
+        positions[v++] = x;
+        positions[v++] = y;
+        positions[v++] = z;
+        positions[v++] = normal[0];
+        positions[v++] = normal[1];
+        positions[v++] = normal[2];
+      }
+    }
+
+    var k = 0;
+    for (var ring = 0; ring < ringCount - 1; ring++) {
+      for (var seg = 0; seg < SEGMENTS; seg++) {
+        var next = (seg + 1) % SEGMENTS;
+        var a = ring * SEGMENTS + seg;
+        var b = ring * SEGMENTS + next;
+        var c = (ring + 1) * SEGMENTS + seg;
+        var d = (ring + 1) * SEGMENTS + next;
+        indices[k++] = a;
+        indices[k++] = c;
+        indices[k++] = b;
+        indices[k++] = b;
+        indices[k++] = c;
+        indices[k++] = d;
+      }
+    }
+
+    return {
+      positions: positions,
+      indices: indices,
+      vertexCount: ringCount * SEGMENTS,
+      triangleCount: (ringCount - 1) * SEGMENTS * 2,
+      maxRadius: radii[radii.length - 1],
+      ringCount: ringCount,
+      segments: SEGMENTS,
     };
   }
 
@@ -386,7 +625,6 @@
     "void main() {",
     "  vec2 p = gl_PointCoord - 0.5;",
     "  float d = length(p) * 2.2;",
-    "  if (d > 1.0) discard;",
     "  float disk = max(0.0, 1.0 - d);",
     "  float core = exp(-d * d * 15.0);",
     "  vec3 col;",
@@ -404,7 +642,7 @@
     "    float twinkle = 0.56 + 0.44 * sin(uTime * 1.6 + vPhase);",
     "    float frostCore = exp(-d * d * 18.0);",
     "    col = vColor * (frostCore * 1.12 + pow(disk, 2.1) * 0.55) * twinkle;",
-    "  } else {",
+    "  } else if (vKind < 3.5) {",
     "    float z = sqrt(max(0.0001, 1.0 - d * d));",
     "    vec3 normal = vec3(p.x * 2.2, -p.y * 2.2, z);",
     "    vec3 light = normalize(vec3(-0.42, 0.58, 0.70));",
@@ -418,8 +656,76 @@
     "    col = body * inside + vColor * (inside * 0.045 + halo);",
     "    col += vec3(1.0, 0.95, 0.82) * spec * inside * 0.32;",
     "    col *= 0.93 + 0.07 * sin(uTime * 1.1 + vPhase);",
+    "  } else {",
+    "    float angle = atan(p.y, p.x);",
+    "    float shapeD = d + 0.055 * sin(angle * 3.0 + vPhase * 2.7) + 0.03 * sin(angle * 5.0 + vPhase * 1.4);",
+    "    if (shapeD > 0.985) discard;",
+    "    float z = sqrt(max(0.0001, 1.0 - min(d, 1.0) * min(d, 1.0)));",
+    "    vec3 normal = vec3(p.x * 2.2, -p.y * 2.2, z);",
+    "    vec3 light = normalize(vec3(-0.40, 0.62, 0.68));",
+    "    float diffuse = max(dot(normal, light), 0.0);",
+    "    vec3 shade = mix(vec3(0.36, 0.50, 0.64), vColor, 0.4 + 0.6 * diffuse);",
+    "    shade += vec3(1.0, 0.98, 0.93) * pow(diffuse, 3.0) * 0.08;",
+    "    shade += vec3(0.03, 0.055, 0.075) * pow(1.0 - z, 2.0);",
+    "    float mask = smoothstep(0.985, 0.84, shapeD);",
+    "    outColor = vec4(shade * mask, mask);",
+    "    return;",
     "  }",
     "  outColor = vec4(col, 1.0);",
+    "}",
+  ].join("\n");
+
+  var TERRAIN_VERTEX_SHADER = [
+    "#version 300 es",
+    "precision highp float;",
+    "layout(location=0) in vec3 aPos;",
+    "layout(location=1) in vec3 aNormal;",
+    "uniform mat4 uViewProj;",
+    "out vec3 vWorldPos;",
+    "out vec3 vNormal;",
+    "void main() {",
+    "  vWorldPos = aPos;",
+    "  vNormal = aNormal;",
+    "  gl_Position = uViewProj * vec4(aPos, 1.0);",
+    "}",
+  ].join("\n");
+
+  var TERRAIN_FRAGMENT_SHADER = [
+    "#version 300 es",
+    "precision highp float;",
+    "in vec3 vWorldPos;",
+    "in vec3 vNormal;",
+    "uniform vec3 uEye;",
+    "uniform vec3 uMoonDir;",
+    "uniform float uTime;",
+    "out vec4 outColor;",
+    "void main() {",
+    "  float r = length(vWorldPos.xz);",
+    "  vec3 N = normalize(vNormal);",
+    "  vec3 L = normalize(uMoonDir);",
+    "  float ndl = max(dot(N, L), 0.0);",
+    "  float snowTone = 0.5",
+    "    + 0.26 * sin(vWorldPos.x * 0.55 + sin(vWorldPos.z * 0.41) * 1.25)",
+    "    + 0.17 * sin(vWorldPos.z * 0.77 - vWorldPos.x * 0.22 + 1.1)",
+    "    + 0.1 * sin((vWorldPos.x + vWorldPos.z) * 0.29 + 0.4);",
+    "  vec3 albedo = mix(vec3(0.29, 0.39, 0.47), vec3(0.57, 0.67, 0.74), clamp(snowTone, 0.0, 1.0));",
+    "  float wrap = 0.28 + 0.72 * ndl;",
+    "  vec3 lit = albedo * (vec3(0.2, 0.25, 0.31) + wrap * vec3(0.52, 0.59, 0.67));",
+    "  lit += vec3(0.02, 0.035, 0.055) * (1.0 - ndl);",
+    "  // Clean, moonlit rims on the sculpted snow crests.",
+    "  lit += vec3(0.44, 0.57, 0.67) * pow(max(1.0 - N.y, 0.0), 0.65) * 0.28;",
+    "  // Warm spill from the lights on the tree.",
+    "  float warm = exp(-r * r / 19.0);",
+    "  lit += vec3(1.0, 0.55, 0.24) * warm * (0.19 + 0.03 * sin(uTime * 1.35 + r * 0.85));",
+    "  // A soft, cold shadow in the wind-sheltered hollow under the canopy.",
+    "  float canopy = 1.0 - smoothstep(1.3, 3.55, r);",
+    "  lit *= 1.0 - canopy * 0.18;",
+    "  float dist = distance(vWorldPos, uEye);",
+    "  float fog = smoothstep(30.0, 92.0, dist);",
+    "  vec3 fogCol = vec3(0.04, 0.095, 0.14);",
+    "  vec3 col = mix(lit, fogCol, fog);",
+    "  float alpha = 1.0 - fog;",
+    "  outColor = vec4(col * alpha, alpha);",
     "}",
   ].join("\n");
 
@@ -435,9 +741,9 @@
     return shader;
   }
 
-  function createProgram(gl) {
-    var vs = compileShader(gl, gl.VERTEX_SHADER, VERTEX_SHADER);
-    var fs = compileShader(gl, gl.FRAGMENT_SHADER, FRAGMENT_SHADER);
+  function createProgram(gl, vertexSource, fragmentSource) {
+    var vs = compileShader(gl, gl.VERTEX_SHADER, vertexSource);
+    var fs = compileShader(gl, gl.FRAGMENT_SHADER, fragmentSource);
     var program = gl.createProgram();
     gl.attachShader(program, vs);
     gl.attachShader(program, fs);
@@ -453,7 +759,7 @@
   }
 
   // ---------------------------------------------------------------------------
-  // 2D gilding layer: snow-bank light + the star at the top
+  // 2D gilding layer: the star at the top
   // ---------------------------------------------------------------------------
 
   function starPath(ctx, outer, inner, points, rotation) {
@@ -477,21 +783,6 @@
     ctx.quadraticCurveTo(x - radius * 0.16, y + radius * 0.16, x - radius, y);
     ctx.quadraticCurveTo(x - radius * 0.16, y - radius * 0.16, x, y - radius);
     ctx.closePath();
-  }
-
-  function ellipseGradient(ctx, cx, cy, rx, ry, stops, composite, rotation) {
-    ctx.save();
-    ctx.translate(cx, cy);
-    if (rotation) ctx.rotate(rotation);
-    ctx.scale(rx, ry);
-    var g = ctx.createRadialGradient(0, 0, 0, 0, 0, 1);
-    for (var i = 0; i < stops.length; i++) g.addColorStop(stops[i][0], stops[i][1]);
-    ctx.globalCompositeOperation = composite || "source-over";
-    ctx.fillStyle = g;
-    ctx.beginPath();
-    ctx.arc(0, 0, 1, 0, TAU);
-    ctx.fill();
-    ctx.restore();
   }
 
   // ---------------------------------------------------------------------------
@@ -520,11 +811,16 @@
     this.view = null;
     this.viewProj = null;
     this.geometry = buildGeometry();
+    this.terrain = buildTerrain();
+    this.moonDir = [-0.5, 0.68, 0.53];
     this.contextLost = false;
     this.program = null;
-    this.vao = null;
-    this.vbo = null;
+    this.terrainProgram = null;
+    this.treeVao = null;
+    this.snowVao = null;
+    this.terrainVao = null;
     this.uniforms = {};
+    this.terrainUniforms = {};
 
     this._initGL();
     this.resize(window.innerWidth || 1, window.innerHeight || 1, window.devicePixelRatio || 1);
@@ -542,6 +838,28 @@
     });
   }
 
+  TreeRenderer.prototype._createPointVao = function (gl, data) {
+    var vao = gl.createVertexArray();
+    gl.bindVertexArray(vao);
+    var vbo = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, vbo);
+    gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW);
+
+    var stride = 9 * 4;
+    gl.enableVertexAttribArray(0);
+    gl.vertexAttribPointer(0, 3, gl.FLOAT, false, stride, 0);
+    gl.enableVertexAttribArray(1);
+    gl.vertexAttribPointer(1, 3, gl.FLOAT, false, stride, 3 * 4);
+    gl.enableVertexAttribArray(2);
+    gl.vertexAttribPointer(2, 1, gl.FLOAT, false, stride, 6 * 4);
+    gl.enableVertexAttribArray(3);
+    gl.vertexAttribPointer(3, 1, gl.FLOAT, false, stride, 7 * 4);
+    gl.enableVertexAttribArray(4);
+    gl.vertexAttribPointer(4, 1, gl.FLOAT, false, stride, 8 * 4);
+    gl.bindVertexArray(null);
+    return { vao: vao, vbo: vbo };
+  };
+
   TreeRenderer.prototype._initGL = function () {
     try {
       var gl = this.gl;
@@ -549,7 +867,7 @@
         gl = this.canvas.getContext("webgl2", {
           alpha: true,
           antialias: false,
-          depth: false,
+          depth: true,
           stencil: false,
           premultipliedAlpha: true,
           powerPreference: "high-performance",
@@ -562,37 +880,49 @@
         this.reason = "webgl2-unavailable";
         return;
       }
-      this.program = createProgram(gl);
-      this.vao = gl.createVertexArray();
-      gl.bindVertexArray(this.vao);
-      this.vbo = gl.createBuffer();
-      gl.bindBuffer(gl.ARRAY_BUFFER, this.vbo);
-      gl.bufferData(gl.ARRAY_BUFFER, this.geometry.data, gl.STATIC_DRAW);
+      this.program = createProgram(gl, VERTEX_SHADER, FRAGMENT_SHADER);
+      this.terrainProgram = createProgram(gl, TERRAIN_VERTEX_SHADER, TERRAIN_FRAGMENT_SHADER);
+      var treeBuffers = this._createPointVao(gl, this.geometry.data);
+      var snowBuffers = this._createPointVao(gl, this.geometry.snowData);
+      this.treeVao = treeBuffers.vao;
+      this.treeVbo = treeBuffers.vbo;
+      this.snowVao = snowBuffers.vao;
+      this.snowVbo = snowBuffers.vbo;
 
-      var stride = 9 * 4;
+      var tvao = gl.createVertexArray();
+      gl.bindVertexArray(tvao);
+      var tvbo = gl.createBuffer();
+      gl.bindBuffer(gl.ARRAY_BUFFER, tvbo);
+      gl.bufferData(gl.ARRAY_BUFFER, this.terrain.positions, gl.STATIC_DRAW);
+      var terrainStride = 6 * 4;
       gl.enableVertexAttribArray(0);
-      gl.vertexAttribPointer(0, 3, gl.FLOAT, false, stride, 0);
+      gl.vertexAttribPointer(0, 3, gl.FLOAT, false, terrainStride, 0);
       gl.enableVertexAttribArray(1);
-      gl.vertexAttribPointer(1, 3, gl.FLOAT, false, stride, 3 * 4);
-      gl.enableVertexAttribArray(2);
-      gl.vertexAttribPointer(2, 1, gl.FLOAT, false, stride, 6 * 4);
-      gl.enableVertexAttribArray(3);
-      gl.vertexAttribPointer(3, 1, gl.FLOAT, false, stride, 7 * 4);
-      gl.enableVertexAttribArray(4);
-      gl.vertexAttribPointer(4, 1, gl.FLOAT, false, stride, 8 * 4);
+      gl.vertexAttribPointer(1, 3, gl.FLOAT, false, terrainStride, 3 * 4);
+      var tibo = gl.createBuffer();
+      gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, tibo);
+      gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, this.terrain.indices, gl.STATIC_DRAW);
       gl.bindVertexArray(null);
+      this.terrainVao = tvao;
+      this.terrainVbo = tvbo;
+      this.terrainIbo = tibo;
 
+      // Point-cloud uniforms
       this.uniforms.viewProj = gl.getUniformLocation(this.program, "uViewProj");
       this.uniforms.sizeScale = gl.getUniformLocation(this.program, "uSizeScale");
       this.uniforms.time = gl.getUniformLocation(this.program, "uTime");
 
-      gl.disable(gl.DEPTH_TEST);
+      // Terrain uniforms
+      this.terrainUniforms.viewProj = gl.getUniformLocation(this.terrainProgram, "uViewProj");
+      this.terrainUniforms.eye = gl.getUniformLocation(this.terrainProgram, "uEye");
+      this.terrainUniforms.moonDir = gl.getUniformLocation(this.terrainProgram, "uMoonDir");
+      this.terrainUniforms.time = gl.getUniformLocation(this.terrainProgram, "uTime");
+
       gl.disable(gl.CULL_FACE);
       gl.enable(gl.BLEND);
-      // Additive RGB, unchanged alpha. With a premultiplied transparent canvas
-      // this composites like pure light over the painted backdrop.
-      gl.blendFuncSeparate(gl.ONE, gl.ONE, gl.ZERO, gl.ONE);
+      gl.depthFunc(gl.LEQUAL);
       gl.clearColor(0, 0, 0, 0);
+      gl.clearDepth(1.0);
 
       var dbg = gl.getExtension("WEBGL_debug_renderer_info");
       this.renderer = dbg
@@ -646,9 +976,32 @@
       this.targetY + Math.sin(this.tilt) * d,
       Math.cos(this.angle) * cosTilt * d,
     ];
-    this.projection = perspective(this.fovY, aspect, 0.1, 120);
+    this.projection = perspective(this.fovY, aspect, 0.1, 220);
     this.view = lookAt(this.eye, [0, this.targetY, 0], [0, 1, 0]);
     this.viewProj = multiply(this.projection, this.view);
+
+    // The painted moon is fixed in screen space, so the snow's key light is
+    // derived from the camera's right/up axes instead of a fixed world vector.
+    var fx = -this.eye[0];
+    var fy = this.targetY - this.eye[1];
+    var fz = -this.eye[2];
+    var fl = Math.hypot(fx, fy, fz) || 1;
+    fx /= fl;
+    fy /= fl;
+    fz /= fl;
+    var rx = -fz;
+    var rz = fx;
+    var rl = Math.hypot(rx, rz) || 1;
+    rx /= rl;
+    rz /= rl;
+    var ux = -rz * fy;
+    var uy = rz * fx - rx * fz;
+    var uz = rx * fy;
+    var mx = rx * -0.5 + ux * 0.64 + -fx * 0.58;
+    var my = uy * 0.64 + -fy * 0.58;
+    var mz = rz * -0.5 + uz * 0.64 + -fz * 0.58;
+    var ml = Math.hypot(mx, my, mz) || 1;
+    this.moonDir = [mx / ml, my / ml, mz / ml];
   };
 
   TreeRenderer.prototype.project = function (x, y, z) {
@@ -671,14 +1024,47 @@
     var pixelW = this.canvas.width;
     var pixelH = this.canvas.height;
     gl.viewport(0, 0, pixelW, pixelH);
-    gl.clear(gl.COLOR_BUFFER_BIT);
+    gl.depthMask(true);
+    gl.clearColor(0, 0, 0, 0);
+    gl.clearDepth(1);
+    gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+    gl.enable(gl.BLEND);
+    gl.enable(gl.DEPTH_TEST);
+    gl.depthFunc(gl.LEQUAL);
+    gl.disable(gl.CULL_FACE);
+
+    // 1. Solid 3D snowfield (premultiplied alpha, fades into the sky at the
+    //    horizon, leaves depth for snow caps and low boughs).
+    gl.useProgram(this.terrainProgram);
+    gl.bindVertexArray(this.terrainVao);
+    gl.uniformMatrix4fv(this.terrainUniforms.viewProj, false, this.viewProj);
+    gl.uniform3fv(this.terrainUniforms.eye, this.eye);
+    gl.uniform3fv(this.terrainUniforms.moonDir, this.moonDir);
+    gl.uniform1f(this.terrainUniforms.time, time);
+    gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+    gl.depthMask(true);
+    gl.drawElements(gl.TRIANGLES, this.terrain.triangleCount * 3, gl.UNSIGNED_SHORT, 0);
+
+    // 2. Snow pillows on the tree: real opaque-ish blobs with depth writes, so
+    //    they visually bury the needles and lights behind them.
     gl.useProgram(this.program);
-    gl.bindVertexArray(this.vao);
     gl.uniformMatrix4fv(this.uniforms.viewProj, false, this.viewProj);
     gl.uniform1f(this.uniforms.sizeScale, this.dpr * (this.h * 0.5) / this.tanHalf);
     gl.uniform1f(this.uniforms.time, time);
+    gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+    gl.depthMask(true);
+    gl.bindVertexArray(this.snowVao);
+    gl.drawArrays(gl.POINTS, 0, this.geometry.snowCount);
+
+    // 3. Needles, fairy lights and ornaments: additive HDR-like light, tested
+    //    against the snow/ground depth but never writing depth itself.
+    gl.depthMask(false);
+    gl.blendFuncSeparate(gl.ONE, gl.ONE, gl.ZERO, gl.ONE);
+    gl.bindVertexArray(this.treeVao);
     gl.drawArrays(gl.POINTS, 0, this.geometry.count);
     gl.bindVertexArray(null);
+    gl.depthMask(true);
+    gl.disable(gl.DEPTH_TEST);
 
     this._renderOverlay(time);
   };
@@ -693,28 +1079,8 @@
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     if (!this.viewProj) return;
 
-    var base = this.project(0, TREE_BASE_Y + 0.02, 0);
     var top = this.project(0, STAR_Y, 0);
     var reduce = C.prefersReducedMotion();
-
-    // Snow bank and warm light pooled beneath the lowest branches.
-    var rx = Math.min(w * 0.46, base.pixelsPerUnit * 3.7);
-    var ry = rx * 0.25;
-    ellipseGradient(ctx, base.x, base.y + ry * 0.3, rx, ry, [
-      [0, "rgba(179,213,220,0.28)"],
-      [0.4, "rgba(100,149,165,0.25)"],
-      [0.77, "rgba(31,76,96,0.1)"],
-      [1, "rgba(9,31,47,0)"],
-    ]);
-    ellipseGradient(ctx, base.x, base.y + ry * 0.05, rx * 0.8, ry * 0.72, [
-      [0, "rgba(255,197,114,0.2)"],
-      [0.42, "rgba(242,165,89,0.105)"],
-      [1, "rgba(230,145,75,0)"],
-    ], "lighter");
-    ellipseGradient(ctx, base.x, base.y + ry * 0.65, rx * 1.08, ry * 0.4, [
-      [0, "rgba(119,164,178,0.14)"],
-      [1, "rgba(70,115,135,0)"],
-    ], "lighter");
 
     // ------------------------------------------------------------------
     // Star topper
@@ -810,8 +1176,15 @@
       ok: this.ok,
       renderer: this.renderer,
       reason: this.reason,
-      pointCount: this.geometry.count,
+      pointCount: this.geometry.count + this.geometry.snowCount,
+      foliagePointCount: this.geometry.count,
+      snowPointCount: this.geometry.snowCount,
       counts: this.geometry.counts,
+      terrain: {
+        vertices: this.terrain.vertexCount,
+        triangles: this.terrain.triangleCount,
+        maxRadius: this.terrain.maxRadius,
+      },
       width: this.w,
       height: this.h,
       dpr: this.dpr,

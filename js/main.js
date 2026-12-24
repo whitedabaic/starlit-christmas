@@ -20,21 +20,15 @@
   var cardBtn = document.getElementById("cardBtn");
   var musicBtn = document.getElementById("musicBtn");
   var fireworkBtn = document.getElementById("fireworkBtn");
-  var orbitLeft = document.getElementById("orbitLeft");
-  var orbitRight = document.getElementById("orbitRight");
   var nameDisplay = document.getElementById("nameDisplay");
   var nameForm = document.getElementById("nameForm");
   var nameInput = document.getElementById("nameInput");
   var nameEditBtn = document.getElementById("nameEditBtn");
   var nameCancel = document.getElementById("nameCancel");
   var cardName = document.getElementById("cardName");
-  var directionLabel = document.getElementById("directionLabel");
-  var directionEnglish = document.getElementById("directionEnglish");
-  var compassNeedle = document.getElementById("compassNeedle");
   var liveRegion = document.getElementById("liveRegion");
   var webglFallback = document.getElementById("webglFallback");
   var sceneUiEls = Array.prototype.slice.call(document.querySelectorAll(".scene-ui"));
-  var compassLabels = Array.prototype.slice.call(document.querySelectorAll(".compass-label"));
 
   var DIRECTIONS = [
     { zh: "正面", en: "FRONT VIEW" },
@@ -296,14 +290,6 @@
     lastInteraction = performance.now();
   }
 
-  orbitLeft.addEventListener("click", function () {
-    rotateBy(-1);
-  });
-
-  orbitRight.addEventListener("click", function () {
-    rotateBy(1);
-  });
-
   cardBtn.addEventListener("click", openCard);
 
   // ---------------------------------------------------------------------------
@@ -479,14 +465,8 @@
     var index = Math.floor(C.mod(degrees + 45, 360) / 90) % 4;
     if (index !== state.directionIndex) {
       state.directionIndex = index;
-      directionLabel.textContent = DIRECTIONS[index].zh;
-      directionEnglish.textContent = DIRECTIONS[index].en;
-      for (var i = 0; i < compassLabels.length; i++) {
-        compassLabels[i].classList.toggle("is-active", i === index);
-      }
       liveRegion.textContent = "现在看到的是圣诞树的" + DIRECTIONS[index].zh + "。";
     }
-    compassNeedle.setAttribute("transform", "rotate(" + degrees.toFixed(2) + " 40 40)");
   }
 
   function updateFps(now) {

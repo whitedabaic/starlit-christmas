@@ -108,15 +108,23 @@ async function runDesktop() {
     await page.goto(`${ORIGIN}/`, { waitUntil: "load" });
     await waitForChristmas(page, 16);
 
-    await step("desktop: WebGL2 使用硬件 GPU，树体数据完整", async () => {
+    await step("desktop: WebGL2 使用硬件 GPU，树体、积雪与立体雪地数据完整", async () => {
       const s = await state(page);
       assert.equal(s.webgl.ok, true, s.webgl.reason);
-      assert.equal(s.webgl.pointCount > 12000, true, `points=${s.webgl.pointCount}`);
+      assert.equal(s.webgl.pointCount > 14000, true, `points=${s.webgl.pointCount}`);
       assert.equal(s.webgl.counts.ornaments, 60);
       assert.equal(s.webgl.counts.lights > 400, true);
+      assert.equal(s.webgl.counts.snowcaps >= 1000, true, `snowcaps=${s.webgl.counts.snowcaps}`);
+      assert.equal(s.webgl.terrain.triangles >= 10000, true, `triangles=${s.webgl.terrain.triangles}`);
+      assert.equal(s.webgl.terrain.maxRadius, 120);
       assert.equal(/swiftshader|llvmpipe|software/i.test(s.webgl.renderer), false, s.webgl.renderer);
       assert.equal(s.webgl.dpr, 1);
-      metrics.desktop = { renderer: s.webgl.renderer, points: s.webgl.pointCount, counts: s.webgl.counts };
+      metrics.desktop = {
+        renderer: s.webgl.renderer,
+        points: s.webgl.pointCount,
+        counts: s.webgl.counts,
+        terrain: s.webgl.terrain,
+      };
     });
 
     await step("desktop: 初始弹出贺卡、默认祝福对象为 xxx、其余场景不可聚焦", async () => {
@@ -237,7 +245,7 @@ async function runDesktop() {
       assert.equal(restored, "小明");
     });
 
-    await step("desktop: 点击卡片以外区域关闭贺卡，圣诞树、雪景与 HUD 出现", async () => {
+    await step("desktop: 点击卡片以外区域关闭贺卡，圣诞树与新雪景出现，旧底部提示已移除", async () => {
       const target = await page.evaluate(() => {
         const el = document.elementFromPoint(26, 26);
         const name = el ? `${el.tagName}#${el.id}.${el.className}` : "none";
@@ -256,7 +264,6 @@ async function runDesktop() {
       const visibility = await page.evaluate(() => {
         const world = document.querySelector("#world");
         const header = document.querySelector(".site-header");
-        const hud = document.querySelector(".orbit-hud");
         const layer = document.querySelector("#greetingLayer");
         return {
           layerHidden: layer.hidden,
@@ -265,7 +272,8 @@ async function runDesktop() {
           headerInert: header.inert,
           headerVisible: getComputedStyle(header).visibility,
           headerOpacity: parseFloat(getComputedStyle(header).opacity),
-          hudOpacity: parseFloat(getComputedStyle(hud).opacity),
+          hasHud: !!document.querySelector(".orbit-hud, .compass, .hud-hint, #directionLabel, #orbitLeft, #orbitRight"),
+          hasOldPrompt: document.body.innerText.includes("拖动 / 滚轮环顾") || document.body.innerText.includes("左右滑动看树"),
           focusedId: document.activeElement && document.activeElement.id,
           scrollWidth: document.documentElement.scrollWidth,
           innerWidth,
@@ -277,15 +285,18 @@ async function runDesktop() {
       assert.equal(visibility.headerInert, false);
       assert.equal(visibility.headerVisible, "visible");
       assert.equal(visibility.headerOpacity, 1);
-      assert.equal(visibility.hudOpacity, 1);
+      assert.equal(visibility.hasHud, false);
+      assert.equal(visibility.hasOldPrompt, false);
       assert.equal(visibility.focusedId, "world");
       assert.equal(visibility.scrollWidth <= visibility.innerWidth, true);
     });
 
-    await step("desktop: 左右按钮每次切换 90° 并最终回到正面", async () => {
+    await step("desktop: 方向键每次切换 90°，转一圈回到正面", async () => {
       const before = await state(page);
       for (const expected of ["右侧", "背面", "左侧", "正面"]) {
-        await clickElement(page, "#orbitRight");
+        await page.evaluate(() => {
+          window.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true, cancelable: true }));
+        });
         await waitForDirection(page, expected);
       }
       const after = await state(page);
@@ -499,7 +510,7 @@ async function runMobile() {
       metrics.mobile = { viewport: s.viewport, renderer: s.webgl.renderer, points: s.webgl.pointCount };
     });
 
-    await step("mobile: 关闭贺卡后 HUD 与顶部控件不重叠，树景正常显示", async () => {
+    await step("mobile: 关闭贺卡后底部不再有提示框，顶部控件与树景正常显示", async () => {
       await clickElement(page, "#enterBtn");
       await waitForCardHidden(page);
       await page.waitForTimeout(600);
@@ -508,27 +519,22 @@ async function runMobile() {
           const r = document.querySelector(sel).getBoundingClientRect();
           return { left: r.left, top: r.top, right: r.right, bottom: r.bottom, width: r.width, height: r.height };
         };
-        const hintFine = document.querySelector(".hint-fine");
-        const hintCoarse = document.querySelector(".hint-coarse");
         return {
-          hud: rect(".orbit-hud"),
           controls: rect(".controls"),
           brand: rect(".brand"),
           worldOpacity: parseFloat(getComputedStyle(document.querySelector("#world")).opacity),
           pageOverflowX: document.documentElement.scrollWidth - innerWidth,
-          fineDisplay: getComputedStyle(hintFine).display,
-          coarseDisplay: getComputedStyle(hintCoarse).display,
+          hasHud: !!document.querySelector(".orbit-hud, .compass, .hud-hint, #directionLabel, #orbitLeft, #orbitRight"),
+          hasOldPrompt: document.body.innerText.includes("拖动 / 滚轮环顾") || document.body.innerText.includes("左右滑动看树"),
           greetingDisplay: getComputedStyle(document.querySelector(".scene-greeting")).display,
         };
       });
-      assert.ok(layout.hud.left >= 0 && layout.hud.right <= 390);
-      assert.ok(layout.hud.bottom <= 844);
       assert.ok(layout.controls.right <= 390);
       assert.ok(layout.brand.right <= layout.controls.left);
       assert.equal(layout.worldOpacity, 1);
       assert.ok(layout.pageOverflowX <= 1);
-      assert.equal(layout.fineDisplay, "none");
-      assert.notEqual(layout.coarseDisplay, "none");
+      assert.equal(layout.hasHud, false);
+      assert.equal(layout.hasOldPrompt, false);
       assert.equal(layout.greetingDisplay, "none");
       const s = await state(page);
       assert.equal(s.sceneReady, true);

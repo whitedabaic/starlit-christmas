@@ -49,7 +49,9 @@ async function captureDesktop() {
     await page.waitForTimeout(1300);
     await snap(page, "tree-desktop.jpg");
 
-    await page.evaluate(() => document.querySelector("#orbitRight").click());
+    await page.evaluate(() => {
+      window.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true, cancelable: true }));
+    });
     await page.waitForFunction(() => window.__christmas.getState().direction === "右侧", null, { timeout: 2500 });
     await page.waitForTimeout(700);
     await snap(page, "tree-side-desktop.jpg");
