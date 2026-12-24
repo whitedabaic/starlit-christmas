@@ -79,7 +79,7 @@ Cloudflare Pages 可以直接上传静态文件，不需要买云服务器，也
 ### 自定义域名与额度
 
 - 默认的 `*.pages.dev` 已经自带 HTTPS。绑定自己的域名：进入 Pages 项目 → **Custom domains** → 添加域名。域名如果托管在 Cloudflare，DNS 和 HTTPS 会自动配好；如果不在，按提示添加 CNAME。
-- 免费版单次构建最长 20 分钟、每月 500 次构建、每个站点最多 20,000 个文件、单个文件最大 25 MiB；拖拽上传最多 1,000 个文件。本项目只有 9 个文件，压缩包约 40 KB，额度完全够用。
+- 免费版单次构建最长 20 分钟、每月 500 次构建、每个站点最多 20,000 个文件、单个文件最大 25 MiB；拖拽上传最多 1,000 个文件。本项目只有 10 个文件，压缩包约 41 KB，额度完全够用。
 - 如果主要给中国大陆的朋友访问，`pages.dev` 的访问速度可能不稳定；建议绑定自己的域名测试实际访问效果，必要时改用国内静态托管或云服务器。
 - 官方说明：[Direct Upload](https://developers.cloudflare.com/pages/get-started/direct-upload/) · [Limits](https://developers.cloudflare.com/pages/platform/limits/)
 

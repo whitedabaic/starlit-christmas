@@ -11,7 +11,12 @@ if (path.dirname(dist) !== root || path.basename(dist) !== "dist") {
 await fs.rm(dist, { recursive: true, force: true });
 await fs.mkdir(path.join(dist, "js"), { recursive: true });
 
-const rootFiles = ["index.html", "styles.css", "favicon.svg"];
+const rootFiles = [
+  "index.html",
+  "styles.css",
+  "favicon.svg",
+  "616fdeb49ca839d69a13c75aad879793.txt",
+];
 const scriptFiles = ["utils.js", "backdrop.js", "tree.js", "effects.js", "music.js", "main.js"];
 
 for (const name of rootFiles) {
