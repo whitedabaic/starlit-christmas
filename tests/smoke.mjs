@@ -150,6 +150,24 @@ async function runDesktop() {
       };
     });
 
+    await step("desktop: 树下礼盒大小不一、围成一圈并堆叠，最高不超过树的一半", async () => {
+      const s = await state(page);
+      const gifts = s.webgl.gifts;
+      assert.equal(gifts.boxes, 24);
+      assert.equal(gifts.stacks, 14);
+      assert.equal(gifts.maxStackDepth, 3);
+      assert.equal(gifts.bows, 14);
+      assert.equal(gifts.ringSectors, 12);
+      assert.ok(gifts.vertices > 7000 && gifts.triangles > 2000, JSON.stringify(gifts));
+      assert.ok(gifts.maxWidth > gifts.minWidth * 2, JSON.stringify(gifts));
+      assert.ok(gifts.maxHeight > gifts.minHeight * 2, JSON.stringify(gifts));
+      assert.ok(gifts.maxStackHeight > gifts.maxHeight * 1.5, JSON.stringify(gifts));
+      assert.ok(gifts.maxExtent > 4.5 && gifts.maxExtent < 4.8, JSON.stringify(gifts));
+      assert.ok(gifts.maxStackHeight <= gifts.heightLimit, JSON.stringify(gifts));
+      assert.ok(gifts.maxTopY <= gifts.topLimitY, JSON.stringify(gifts));
+      metrics.desktop.gifts = gifts;
+    });
+
     await step("desktop: 初始弹出贺卡、默认祝福对象为高咏琪、音乐默认开启、其余场景不可聚焦", async () => {
       const s = await state(page);
       assert.equal(s.cardOpen, true);

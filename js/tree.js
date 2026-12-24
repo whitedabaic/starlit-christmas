@@ -765,6 +765,259 @@
   }
 
   // ---------------------------------------------------------------------------
+  // Wrapped presents around the foot of the tree
+  // ---------------------------------------------------------------------------
+
+  var GIFT_HEIGHT_LIMIT = (TREE_TOP_Y - TREE_BASE_Y) * 0.5;
+  var GIFT_HEIGHT_LIMIT_Y = TREE_BASE_Y + GIFT_HEIGHT_LIMIT;
+
+  function buildGifts() {
+    var rng = mulberry32(0x61f75a3e);
+    var vertices = [];
+    var boxCount = 0;
+    var stackCount = 0;
+    var bowCount = 0;
+    var maxStackDepth = 0;
+    var maxTopY = 0;
+    var maxStackHeight = 0;
+    var maxExtent = 0;
+    var minWidth = Infinity;
+    var maxWidth = 0;
+    var minHeight = Infinity;
+    var maxHeight = 0;
+    var ringSectors = new Uint8Array(12);
+
+    var palettes = [
+      { paper: [191, 57, 67], ribbon: [252, 222, 164], edge: [226, 172, 95] },
+      { paper: [35, 117, 84], ribbon: [252, 228, 171], edge: [208, 162, 90] },
+      { paper: [51, 100, 148], ribbon: [246, 205, 135], edge: [206, 158, 89] },
+      { paper: [218, 137, 151], ribbon: [252, 240, 222], edge: [164, 93, 110] },
+      { paper: [232, 214, 185], ribbon: [180, 54, 66], edge: [120, 48, 44] },
+      { paper: [210, 158, 83], ribbon: [153, 48, 56], edge: [238, 196, 124] },
+      { paper: [154, 188, 208], ribbon: [252, 240, 217], edge: [108, 144, 166] },
+    ];
+
+    function pushVertex(x, y, z, nx, ny, nz, color, shade, warmScale) {
+      vertices.push(
+        x,
+        y,
+        z,
+        nx,
+        ny,
+        nz,
+        clamp((color[0] * shade) / 255, 0, 1),
+        clamp((color[1] * shade) / 255, 0, 1),
+        clamp((color[2] * shade) / 255, 0, 1),
+        clamp(lightProximityAt(x, y, z) * warmScale, 0, 1)
+      );
+    }
+
+    function addQuad(points, normal, color, shade, warmScale) {
+      var order = [0, 1, 2, 0, 2, 3];
+      for (var i = 0; i < order.length; i++) {
+        var p = points[order[i]];
+        pushVertex(p[0], p[1], p[2], normal[0], normal[1], normal[2], color, shade, warmScale);
+      }
+    }
+
+    function addBlock(cx, cz, bottomY, w, d, h, yaw, color, shade) {
+      var cs = Math.cos(yaw);
+      var sn = Math.sin(yaw);
+      var hw = w * 0.5;
+      var hd = d * 0.5;
+      function P(lx, ly, lz) {
+        return [cx + lx * cs - lz * sn, bottomY + ly, cz + lx * sn + lz * cs];
+      }
+      function N(nx, ny, nz) {
+        return [nx * cs - nz * sn, ny, nx * sn + nz * cs];
+      }
+      addQuad([P(-hw, h, -hd), P(-hw, h, hd), P(hw, h, hd), P(hw, h, -hd)], N(0, 1, 0), color, shade, 0.55);
+      addQuad([P(-hw, 0, hd), P(hw, 0, hd), P(hw, h, hd), P(-hw, h, hd)], N(0, 0, 1), color, shade, 0.55);
+      addQuad([P(hw, 0, -hd), P(-hw, 0, -hd), P(-hw, h, -hd), P(hw, h, -hd)], N(0, 0, -1), color, shade, 0.55);
+      addQuad([P(hw, 0, hd), P(hw, 0, -hd), P(hw, h, -hd), P(hw, h, hd)], N(1, 0, 0), color, shade, 0.55);
+      addQuad([P(-hw, 0, -hd), P(-hw, 0, hd), P(-hw, h, hd), P(-hw, h, -hd)], N(-1, 0, 0), color, shade, 0.55);
+    }
+
+    function addGiftBox(box, palette) {
+      var cs = Math.cos(box.yaw);
+      var sn = Math.sin(box.yaw);
+      var hw = box.w * 0.5;
+      var hd = box.d * 0.5;
+      var h = box.h;
+      var e = 0.01;
+      function P(lx, ly, lz) {
+        return [box.x + lx * cs - lz * sn, box.y + ly, box.z + lx * sn + lz * cs];
+      }
+      function N(nx, ny, nz) {
+        return [nx * cs - nz * sn, ny, nx * sn + nz * cs];
+      }
+
+      addBlock(box.x, box.z, box.y, box.w, box.d, box.h, box.yaw, palette.paper, box.tone);
+
+      var rw = Math.max(0.06, Math.min(box.w, box.d) * 0.155);
+      var rt = 0.95 + (box.tone - 0.99) * 0.5;
+      // Crossed satin ribbons: over the lid, then down all four sides.
+      addQuad(
+        [P(-hw, h + e, -rw * 0.5), P(-hw, h + e, rw * 0.5), P(hw, h + e, rw * 0.5), P(hw, h + e, -rw * 0.5)],
+        N(0, 1, 0), palette.ribbon, rt, 0.5
+      );
+      addQuad(
+        [P(-rw * 0.5, h + e * 1.6, -hd), P(-rw * 0.5, h + e * 1.6, hd), P(rw * 0.5, h + e * 1.6, hd), P(rw * 0.5, h + e * 1.6, -hd)],
+        N(0, 1, 0), palette.ribbon, rt * 0.96, 0.5
+      );
+      addQuad(
+        [P(-rw * 0.5, 0, hd + e), P(rw * 0.5, 0, hd + e), P(rw * 0.5, h, hd + e), P(-rw * 0.5, h, hd + e)],
+        N(0, 0, 1), palette.ribbon, rt, 0.5
+      );
+      addQuad(
+        [P(rw * 0.5, 0, -hd - e), P(-rw * 0.5, 0, -hd - e), P(-rw * 0.5, h, -hd - e), P(rw * 0.5, h, -hd - e)],
+        N(0, 0, -1), palette.ribbon, rt, 0.5
+      );
+      addQuad(
+        [P(hw + e, 0, rw * 0.5), P(hw + e, 0, -rw * 0.5), P(hw + e, h, -rw * 0.5), P(hw + e, h, rw * 0.5)],
+        N(1, 0, 0), palette.ribbon, rt, 0.5
+      );
+      addQuad(
+        [P(-hw - e, 0, -rw * 0.5), P(-hw - e, 0, rw * 0.5), P(-hw - e, h, rw * 0.5), P(-hw - e, h, -rw * 0.5)],
+        N(-1, 0, 0), palette.ribbon, rt, 0.5
+      );
+    }
+
+    function addBow(box, size, palette) {
+      var cs = Math.cos(box.yaw);
+      var sn = Math.sin(box.yaw);
+      var originY = box.y + box.h;
+      function P(lx, ly, lz) {
+        return [box.x + lx * cs - lz * sn, originY + ly, box.z + lx * sn + lz * cs];
+      }
+      function N(nx, ny, nz) {
+        return [nx * cs - nz * sn, ny, nx * sn + nz * cs];
+      }
+      var segments = 18;
+      var halfThickness = 0.022 * size;
+      for (var side = -1; side <= 1; side += 2) {
+        var normal = N(0, 0, side);
+        for (var loop = -1; loop <= 1; loop += 2) {
+          var lx0 = loop * 0.46 * size;
+          var ly0 = 0.3 * size;
+          var rx = 0.5 * size;
+          var ry = 0.3 * size;
+          for (var j = 0; j < segments; j++) {
+            var a0 = (j / segments) * TAU;
+            var a1 = ((j + 1) / segments) * TAU;
+            var o0 = P(lx0 + Math.cos(a0) * rx, ly0 + Math.sin(a0) * ry, side * halfThickness);
+            var o1 = P(lx0 + Math.cos(a1) * rx, ly0 + Math.sin(a1) * ry, side * halfThickness);
+            var i0 = P(lx0 + Math.cos(a0) * rx * 0.43, ly0 + Math.sin(a0) * ry * 0.43, side * halfThickness);
+            var i1 = P(lx0 + Math.cos(a1) * rx * 0.43, ly0 + Math.sin(a1) * ry * 0.43, side * halfThickness);
+            addQuad([o0, o1, i1, i0], normal, palette.ribbon, side > 0 ? 1.0 : 0.88, 0.5);
+          }
+        }
+      }
+      // Small satin knot closing the two loops.
+      addBlock(box.x, box.z, originY + 0.1 * size, 0.42 * size, 0.2 * size, 0.3 * size, box.yaw, palette.edge, 0.98);
+      bowCount++;
+      return originY + 0.6 * size;
+    }
+
+    var topPlan = [0, 1, 0, 2, 0, 1, 0, 1, 2, 1, 0, 1, 0, 1];
+    for (var si = 0; si < topPlan.length; si++) {
+      stackCount++;
+      var angle = ((si + 0.15) / topPlan.length) * TAU + (rng() - 0.5) * 0.15;
+      ringSectors[Math.floor(((((angle / TAU) % 1) + 1) % 1) * 12) % 12] = 1;
+      var w = 0.52 + rng() * 0.56;
+      var d = 0.46 + rng() * 0.35;
+      var h = 0.4 + rng() * 0.4;
+      var halfDiagonal = Math.hypot(w, d) * 0.5;
+      var radius = 3.28 + halfDiagonal + rng() * 0.13;
+      var x = Math.cos(angle) * radius;
+      var z = Math.sin(angle) * radius;
+      var baseY = terrainHeight(x, z) - 0.045 - rng() * 0.02;
+      var paletteIndex = (si * 3 + Math.floor(rng() * 2)) % palettes.length;
+      var base = {
+        x: x,
+        z: z,
+        y: baseY,
+        w: w,
+        d: d,
+        h: h,
+        yaw: (rng() - 0.5) * 1.1,
+        tone: 0.93 + rng() * 0.12,
+        palette: paletteIndex,
+      };
+
+      var stackHeight = 0;
+      var previous = base;
+      var countInStack = 1 + topPlan[si];
+      for (var level = 0; level < countInStack; level++) {
+        var current = level === 0 ? base : null;
+        if (level > 0) {
+          var bw = previous.w * (0.56 + rng() * 0.18);
+          var bd = previous.d * (0.54 + rng() * 0.2);
+          var bh = previous.h * (0.5 + rng() * 0.28);
+          var dropX = (rng() - 0.5) * previous.w * 0.13;
+          var dropZ = (rng() - 0.5) * previous.d * 0.1;
+          var pc = Math.cos(previous.yaw);
+          var ps = Math.sin(previous.yaw);
+          current = {
+            x: previous.x + dropX * pc - dropZ * ps,
+            z: previous.z + dropX * ps + dropZ * pc,
+            y: previous.y + previous.h,
+            w: bw,
+            d: bd,
+            h: bh,
+            yaw: previous.yaw + (rng() - 0.5) * 0.7,
+            tone: 0.93 + rng() * 0.12,
+            palette: (previous.palette + 2 + Math.floor(rng() * 5)) % palettes.length,
+          };
+        }
+        if (current.y + current.h > GIFT_HEIGHT_LIMIT_Y) break;
+        addGiftBox(current, palettes[current.palette]);
+        if (level === countInStack - 1) {
+          var bowSize = Math.max(0.12, Math.min(current.w, current.d) * 0.28 + 0.01);
+          var withBowTop = addBow(current, bowSize, palettes[current.palette]);
+          maxTopY = Math.max(maxTopY, withBowTop);
+          stackHeight = withBowTop - base.y;
+        } else {
+          maxTopY = Math.max(maxTopY, current.y + current.h);
+          stackHeight = current.y + current.h - base.y;
+        }
+        boxCount++;
+        maxStackDepth = Math.max(maxStackDepth, level + 1);
+        minWidth = Math.min(minWidth, current.w);
+        maxWidth = Math.max(maxWidth, current.w);
+        minHeight = Math.min(minHeight, current.h);
+        maxHeight = Math.max(maxHeight, current.h);
+        maxExtent = Math.max(maxExtent, Math.hypot(current.x, current.z) + Math.hypot(current.w, current.d) * 0.5);
+        previous = current;
+      }
+      maxStackHeight = Math.max(maxStackHeight, stackHeight);
+    }
+
+    var ringSectorCount = 0;
+    for (var rs = 0; rs < ringSectors.length; rs++) if (ringSectors[rs]) ringSectorCount++;
+
+    return {
+      data: new Float32Array(vertices),
+      vertexCount: vertices.length / 10,
+      triangleCount: vertices.length / 30,
+      boxCount: boxCount,
+      stackCount: stackCount,
+      bowCount: bowCount,
+      maxStackDepth: maxStackDepth,
+      maxTopY: maxTopY,
+      maxStackHeight: maxStackHeight,
+      heightLimit: GIFT_HEIGHT_LIMIT,
+      topLimitY: GIFT_HEIGHT_LIMIT_Y,
+      maxExtent: maxExtent,
+      minWidth: minWidth,
+      maxWidth: maxWidth,
+      minHeight: minHeight,
+      maxHeight: maxHeight,
+      ringSectors: ringSectorCount,
+    };
+  }
+
+  // ---------------------------------------------------------------------------
   // Shaders
   // ---------------------------------------------------------------------------
 
@@ -1042,6 +1295,7 @@
     this.geometry = buildGeometry();
     this.terrain = buildTerrain();
     this.foliage = buildFoliage();
+    this.gifts = buildGifts();
     this.keyLightDir = [-0.5, 0.68, 0.53];
     this.contextLost = false;
     this.program = null;
@@ -1053,6 +1307,7 @@
     this.snowVao = null;
     this.terrainVao = null;
     this.foliageVao = null;
+    this.giftVao = null;
     this.uniforms = {};
     this.foliageUniforms = {};
     this.terrainUniforms = {};
@@ -1167,10 +1422,13 @@
 
       var foliageBuffers = this._createFoliageVao(gl, this.foliage.data);
       var snowBuffers = this._createFoliageVao(gl, this.foliage.snowData);
+      var giftBuffers = this._createFoliageVao(gl, this.gifts.data);
       this.foliageVao = foliageBuffers.vao;
       this.foliageVbo = foliageBuffers.vbo;
       this.snowVao = snowBuffers.vao;
       this.snowVbo = snowBuffers.vbo;
+      this.giftVao = giftBuffers.vao;
+      this.giftVbo = giftBuffers.vbo;
 
       // Point-cloud uniforms
       this.uniforms.viewProj = gl.getUniformLocation(this.program, "uViewProj");
@@ -1321,6 +1579,12 @@
     // particle snow left to float in front of the canopy.
     gl.bindVertexArray(this.snowVao);
     gl.drawArrays(gl.TRIANGLES, 0, this.foliage.snowVertexCount);
+
+    // Wrapped gifts ring the snow around the foot of the tree. They use the
+    // same lighting and depth buffer as the foliage, so the lowest boughs can
+    // rest naturally behind them.
+    gl.bindVertexArray(this.giftVao);
+    gl.drawArrays(gl.TRIANGLES, 0, this.gifts.vertexCount);
 
     // Point passes use the shared tree shader.
     gl.useProgram(this.program);
@@ -1513,6 +1777,24 @@
           triangles: this.foliage.snowTriangleCount,
           clusters: this.foliage.snowClusters,
         },
+      },
+      gifts: {
+        vertices: this.gifts.vertexCount,
+        triangles: this.gifts.triangleCount,
+        boxes: this.gifts.boxCount,
+        stacks: this.gifts.stackCount,
+        bows: this.gifts.bowCount,
+        maxStackDepth: this.gifts.maxStackDepth,
+        maxTopY: this.gifts.maxTopY,
+        maxStackHeight: this.gifts.maxStackHeight,
+        heightLimit: this.gifts.heightLimit,
+        topLimitY: this.gifts.topLimitY,
+        maxExtent: this.gifts.maxExtent,
+        minWidth: this.gifts.minWidth,
+        maxWidth: this.gifts.maxWidth,
+        minHeight: this.gifts.minHeight,
+        maxHeight: this.gifts.maxHeight,
+        ringSectors: this.gifts.ringSectors,
       },
       width: this.w,
       height: this.h,
