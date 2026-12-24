@@ -205,7 +205,17 @@
     this.quality = 1;
     this.maxParticles = 1800;
     this.lastPalette = -1;
+    this.hasResidue = false;
   }
+
+  Fireworks.prototype.clearCanvas = function () {
+    var ctx = this.ctx;
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.globalAlpha = 1;
+    ctx.globalCompositeOperation = "source-over";
+    ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
+    this.hasResidue = false;
+  };
 
   Fireworks.prototype.resize = function (w, h, dpr) {
     this.w = Math.max(1, w);
@@ -218,8 +228,7 @@
     this.particles.length = 0;
     this.rockets.length = 0;
     this.flashes.length = 0;
-    this.ctx.setTransform(1, 0, 0, 1, 0, 0);
-    this.ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
+    this.clearCanvas();
     this.autoTimer = Math.min(this.autoTimer, 0.42);
   };
 
@@ -731,6 +740,16 @@
         this.flashes.splice(i, 1);
       }
     }
+
+    // A canvas trail-fade is asymptotic: once alpha gets down to 8-bit values
+    // like 1/255, repeated destination-out blending can round it back to the
+    // same value forever. Clear the whole canvas explicitly as soon as the
+    // last particle, rocket and flash are gone, so no firework ghost survives.
+    if (this.particles.length === 0 && this.rockets.length === 0 && this.flashes.length === 0) {
+      if (this.hasResidue) this.clearCanvas();
+      return;
+    }
+    this.hasResidue = true;
 
     // Fade old light rather than clearing: that persistence draws the trails.
     ctx.setTransform(1, 0, 0, 1, 0, 0);

@@ -360,6 +360,40 @@ async function runDesktop() {
       await clickElement(page, "#fireworkBtn");
       after = await state(page);
       assert.equal(after.fireworks.manualLaunches, before.fireworks.manualLaunches + 1);
+
+      // Freeze new automatic launches, let every existing trail finish, then
+      // check the real canvas alpha. A sticky 1/255 destination-out residue
+      // previously left dark firework ghosts behind once the sky was empty.
+      await page.evaluate(() => {
+        window.Christmas.Fireworks.prototype._autoLaunch = function () {
+          this.autoTimer = 120;
+        };
+      });
+      await page.waitForFunction(
+        () => {
+          const f = window.__christmas.getState().fireworks;
+          return f.particles === 0 && f.rockets === 0 && f.flashes === 0;
+        },
+        null,
+        { timeout: 15000 }
+      );
+      await page.waitForTimeout(120);
+      const residual = await page.evaluate(() => {
+        const canvas = document.querySelector("#fireworks");
+        const data = canvas.getContext("2d").getImageData(0, 0, canvas.width, canvas.height).data;
+        let nonZero = 0;
+        let maxAlpha = 0;
+        for (let i = 3; i < data.length; i += 4) {
+          if (data[i] !== 0) {
+            nonZero++;
+            if (data[i] > maxAlpha) maxAlpha = data[i];
+          }
+        }
+        return { nonZero, maxAlpha, width: canvas.width, height: canvas.height };
+      });
+      assert.equal(residual.nonZero, 0, JSON.stringify(residual));
+      assert.equal(residual.maxAlpha, 0);
+      metrics.desktop.fireworksResidual = residual;
     });
 
     await step("desktop: 方向键、空格和 M 键键盘操作可用", async () => {
