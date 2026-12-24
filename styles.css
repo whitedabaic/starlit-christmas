@@ -162,8 +162,9 @@ input:focus-visible {
   z-index: 6;
   pointer-events: none;
   background:
-    radial-gradient(ellipse at 50% 48%, transparent 42%, rgba(1, 7, 12, 0.36) 100%),
-    linear-gradient(to bottom, rgba(2, 10, 16, 0.3), transparent 19%, transparent 76%, rgba(2, 9, 15, 0.48));
+    radial-gradient(ellipse 42% 58% at 4% 98%, rgba(2, 10, 17, 0.58) 0%, rgba(2, 10, 17, 0.24) 45%, rgba(2, 10, 17, 0) 76%),
+    radial-gradient(ellipse at 50% 48%, transparent 42%, rgba(1, 7, 12, 0.34) 100%),
+    linear-gradient(to bottom, rgba(2, 10, 16, 0.3), transparent 19%, transparent 68%, rgba(2, 9, 15, 0.5));
 }
 
 .webgl-fallback {

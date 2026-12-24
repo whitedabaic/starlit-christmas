@@ -89,12 +89,18 @@
 
   function buildGeometry() {
     var rng = mulberry32(0xdec25a);
-    var values = [];
+    var needleValues = [];
+    var ornamentValues = [];
+    var glowValues = [];
     var snowValues = [];
     var counts = { needles: 0, lights: 0, frost: 0, ornaments: 0, snowcaps: 0 };
 
     function add(x, y, z, color, size, phase, kind) {
-      var target = kind === 4 ? snowValues : values;
+      var target;
+      if (kind === 0) target = needleValues;
+      else if (kind === 3) target = ornamentValues;
+      else if (kind === 4) target = snowValues;
+      else target = glowValues;
       target.push(
         x,
         y,
@@ -113,10 +119,10 @@
       else counts.snowcaps++;
     }
 
-    var NEEDLE_LOW = [7, 45, 32];
-    var NEEDLE_MID = [16, 94, 57];
-    var NEEDLE_TIP = [50, 150, 86];
-    var NEEDLE_BRIGHT = [102, 199, 119];
+    var NEEDLE_LOW = [4, 42, 15];
+    var NEEDLE_MID = [10, 88, 28];
+    var NEEDLE_TIP = [34, 148, 51];
+    var NEEDLE_BRIGHT = [84, 207, 87];
     var SNOW_A = [205, 231, 232];
     var SNOW_B = [151, 203, 211];
 
@@ -146,7 +152,9 @@
         var startRadius = coneR * (0.07 + 0.13 * rng());
         var droop = (0.27 + 0.34 * (1 - lt)) * (0.72 + 0.34 * rng());
         var fan = (rng() - 0.5) * 0.28;
-        var pointCount = 10 + Math.floor(rng() * 4);
+        // Lower, wider boughs carry more needle points so the green mass stays
+        // dense against the now bright snowfield behind it.
+        var pointCount = Math.round((11 + Math.floor(rng() * 4)) * (1 + 0.32 * (1 - lt)));
 
         for (var k = 0; k < pointCount; k++) {
           var u = Math.pow((k + 0.5) / pointCount, 0.9);
@@ -171,7 +179,7 @@
             yy,
             Math.sin(angle) * rr,
             col,
-            0.05 + u * 0.035 + rng() * 0.024,
+            0.056 + u * 0.037 + rng() * 0.027,
             rng() * TAU,
             0
           );
@@ -179,7 +187,7 @@
 
         // A feathery fan at the outer end of every bough. These brighter
         // clusters give the silhouette its scalloped pine-branch edge.
-        var fanCount = 4 + Math.floor(rng() * 3);
+        var fanCount = 5 + Math.floor(rng() * 3);
         for (var fn = 0; fn < fanCount; fn++) {
           var fU = 0.77 + rng() * 0.25;
           var fR = startRadius + (endRadius - startRadius) * fU;
@@ -232,7 +240,7 @@
         }
 
         // Little ice crystals glinting at the outer tips.
-        if (rng() < 0.065) {
+        if (rng() < 0.04) {
           for (var q = 0; q < 3; q++) {
             var su = 0.74 + q * 0.095 + (rng() - 0.5) * 0.05;
             var sr = startRadius + (endRadius - startRadius) * su;
@@ -243,41 +251,41 @@
           }
         }
 
-        // A thick ribbon of snow lying along the upper half of most boughs.
-        // These are real depth-tested sprites, so they visibly cover the
-        // needles and lights behind them instead of merely adding sparkle.
-        var snowChance = 0.12 + 0.42 * lt;
+        // Just enough snow along the outer boughs to read as clumps resting on
+        // green branches. Green stays the dominant colour; white is the accent.
+        // These depth-tested sprites really sit over the needles and lights.
+        var snowChance = 0.1 + 0.28 * lt;
         if (rng() < snowChance) {
-          var puffCount = 5 + Math.floor(rng() * 3);
-          var puffStart = 0.56 + rng() * 0.09;
+          var puffCount = 3 + Math.floor(rng() * 3);
+          var puffStart = 0.66 + rng() * 0.08;
           for (var pi = 0; pi < puffCount; pi++) {
             var pu = puffStart + (1.035 - puffStart) * (pi / (puffCount - 1));
             var pr = startRadius + (endRadius - startRadius) * pu;
             var pa = theta + fan * pu + (rng() - 0.5) * 0.075;
             var py = tierY - droop * Math.pow(pu, 1.48) + 0.062 + (rng() - 0.5) * 0.032;
             var prr = pr + (rng() - 0.5) * 0.09;
-            var pcol = mixColor([186, 217, 234], [237, 247, 251], 0.25 + rng() * 0.7);
+            var pcol = mixColor([174, 204, 224], [226, 239, 246], 0.25 + rng() * 0.7);
             add(
               Math.cos(pa) * prr,
               py,
               Math.sin(pa) * prr,
               pcol,
-              0.098 + rng() * 0.065,
+              0.082 + rng() * 0.055,
               rng() * TAU,
               4
             );
           }
 
           // One fuller clump near the tip reads as freshly gathered snow.
-          if (rng() < 0.27) {
+          if (rng() < 0.2) {
             var clumpR = endRadius - 0.06 + (rng() - 0.5) * 0.16;
             var clumpA = theta + fan + (rng() - 0.5) * 0.1;
             add(
               Math.cos(clumpA) * clumpR,
               tierY - droop + 0.095 + rng() * 0.035,
               Math.sin(clumpA) * clumpR,
-              mixColor([199, 227, 240], [244, 250, 252], 0.5 + rng() * 0.4),
-              0.145 + rng() * 0.06,
+              mixColor([184, 214, 233], [232, 243, 249], 0.5 + rng() * 0.4),
+              0.118 + rng() * 0.052,
               rng() * TAU,
               4
             );
@@ -287,7 +295,7 @@
 
       // A little loose snow dusting in the gaps between tiers.
       for (var sf = 0; sf < 2; sf++) {
-        if (rng() < 0.28) {
+        if (rng() < 0.16) {
           var fa = rng() * TAU;
           var fyr = tierY - 0.12 - rng() * 0.09;
           var frr = radiusAt(fyr) * (0.76 + 0.23 * rng());
@@ -315,13 +323,13 @@
       var tipA = rng() * TAU;
       var tipCol = mixColor(NEEDLE_MID, NEEDLE_BRIGHT, 0.35 + rng() * 0.55);
       add(Math.cos(tipA) * tipR, tipY, Math.sin(tipA) * tipR, tipCol, 0.045 + rng() * 0.027, rng() * TAU, 0);
-      if (rng() < 0.28) {
+      if (rng() < 0.18) {
         add(
           Math.cos(tipA) * (tipR + 0.02),
           tipY + 0.045,
           Math.sin(tipA) * (tipR + 0.02),
-          mixColor([192, 223, 238], [241, 249, 252], rng()),
-          0.06 + rng() * 0.042,
+          mixColor([182, 213, 231], [231, 242, 248], rng()),
+          0.05 + rng() * 0.035,
           rng() * TAU,
           4
         );
@@ -395,14 +403,14 @@
         1
       );
 
-      // Plenty of baubles wear a little snow cap, like tiny snowmen hats.
-      if (rng() < 0.4) {
+      // A few baubles wear a little snow cap, like tiny snowmen hats.
+      if (rng() < 0.22) {
         add(
           Math.cos(oa) * (or - 0.012),
           oy + osize * 0.58,
           Math.sin(oa) * (or - 0.012),
-          mixColor([182, 214, 231], [238, 247, 251], 0.3 + rng() * 0.6),
-          osize * (0.44 + rng() * 0.19),
+          mixColor([171, 203, 223], [227, 240, 247], 0.3 + rng() * 0.6),
+          osize * (0.34 + rng() * 0.15),
           rng() * TAU,
           4
         );
@@ -412,7 +420,7 @@
     // Fine ice crystals scattered over the snowfield. They ride the same
     // depth-tested additive pass as the tree's frost, so the drifts sparkle
     // as the camera moves without needing another texture or shader.
-    for (var glint = 0; glint < 720; glint++) {
+    for (var glint = 0; glint < 520; glint++) {
       var glintR = 2.6 + Math.pow(rng(), 0.85) * 24;
       var glintA = rng() * TAU;
       var glintX = Math.cos(glintA) * glintR;
@@ -422,16 +430,20 @@
         glintX,
         glintY,
         glintZ,
-        mixColor([168, 204, 226], [225, 240, 248], rng()),
-        0.034 + rng() * 0.04,
+        mixColor([152, 190, 214], [205, 228, 240], rng()),
+        0.03 + rng() * 0.034,
         rng() * TAU,
         2
       );
     }
 
     return {
-      data: new Float32Array(values),
-      count: values.length / 9,
+      needleData: new Float32Array(needleValues),
+      needleCount: needleValues.length / 9,
+      ornamentData: new Float32Array(ornamentValues),
+      ornamentCount: ornamentValues.length / 9,
+      glowData: new Float32Array(glowValues),
+      glowCount: glowValues.length / 9,
       snowData: new Float32Array(snowValues),
       snowCount: snowValues.length / 9,
       counts: counts,
@@ -489,12 +501,12 @@
       0.32 * (terrainNoise(Math.cos(th) * 1.8 + 3.1, Math.sin(th) * 1.8 - 0.7) - 0.5);
     var q = clamp(r / rim, 0, 1);
     var fall = 1 - q * q * (3 - 2 * q);
-    var h = 0.49 * fall;
+    var h = 0.58 * fall;
 
     // Tree-shaped snow terraces; warped phases keep the rings organic.
     var ringPhase = r + 0.16 * Math.sin(th * 7 + 0.5) + 0.065 * Math.sin(th * 13 + r * 0.9);
     var ringWindow = smoothStep(0.8, 1.5, r) * (1 - smoothStep(3.55, 4.95, r));
-    h += 0.06 * Math.sin((ringPhase - 0.72) * 4.4) * ringWindow;
+    h += 0.065 * Math.sin((ringPhase - 0.72) * 4.4) * ringWindow;
 
     // A low apron of snow that has slipped off the lowest boughs.
     var apronR =
@@ -503,16 +515,20 @@
       0.22 * Math.sin(th * 8 - 1.5) +
       0.55 * (terrainNoise(Math.cos(th) * 1.5 - 4.2, Math.sin(th) * 1.5 + 2.6) - 0.5);
     var apron = Math.exp(-Math.pow((r - (apronR - 1.35)) / 1.3, 2));
-    h += 0.155 * apron * (0.82 + 0.18 * Math.sin(th * 4 + 1.3));
+    h += 0.2 * apron * (0.82 + 0.18 * Math.sin(th * 4 + 1.3));
 
     // Wind-sculpted mid-ground drifts.
     var driftZone = smoothStep(4.8, 12, r);
     h += driftZone * (terrainDrift(x * 0.22 + 7.1, z * 0.22 - 2.4) - 0.5) * 0.16;
 
+    // Pillowy, freshly fallen snow gathering thickly around the base.
+    var pillowZone = smoothStep(3.0, 5.2, r) * (1 - smoothStep(8.5, 13.5, r));
+    h += pillowZone * (terrainDrift(x * 0.72 + 3.4, z * 0.72 - 1.1) - 0.5) * 0.16;
+
     // Wide, low dunes far away.
     var farZone = smoothStep(10, 44, r);
     h += farZone * (terrainDrift(x * 0.07 + 1.6, z * 0.07 + 4.2) - 0.5) * 0.42;
-    return h + 0.035;
+    return h + 0.045;
   }
 
   function terrainNormal(x, z, out) {
@@ -630,7 +646,12 @@
     "  vec3 col;",
     "  if (vKind < 0.5) {",
     "    float shimmer = 0.86 + 0.14 * sin(uTime * 0.8 + vPhase * 2.0);",
-    "    col = vColor * (core * 0.82 + pow(disk, 2.1) * 0.38) * shimmer;",
+    "    float alphaMask = smoothstep(0.97, 0.58, d);",
+    "    if (alphaMask < 0.004) discard;",
+    "    float leaf = 0.68 + 0.32 * core;",
+    "    col = vColor * leaf * shimmer + vColor * 0.08 * core * core;",
+    "    outColor = vec4(col * alphaMask, alphaMask);",
+    "    return;",
     "  } else if (vKind < 1.5) {",
     "    float pulse = 0.78 + 0.22 * sin(uTime * 1.65 + vPhase);",
     "    float spark = 0.88 + 0.12 * sin(uTime * 4.7 + vPhase * 1.9);",
@@ -643,19 +664,20 @@
     "    float frostCore = exp(-d * d * 18.0);",
     "    col = vColor * (frostCore * 1.12 + pow(disk, 2.1) * 0.55) * twinkle;",
     "  } else if (vKind < 3.5) {",
-    "    float z = sqrt(max(0.0001, 1.0 - d * d));",
+    "    float z = sqrt(max(0.0001, 1.0 - min(d, 1.0) * min(d, 1.0)));",
     "    vec3 normal = vec3(p.x * 2.2, -p.y * 2.2, z);",
     "    vec3 light = normalize(vec3(-0.42, 0.58, 0.70));",
     "    float diffuse = max(dot(normal, light), 0.0);",
     "    float spec = pow(max(dot(reflect(-light, normal), vec3(0.0, 0.0, 1.0)), 0.0), 26.0);",
-    "    vec3 body = vColor * (0.24 + 0.86 * diffuse);",
-    "    body += vec3(1.0, 0.96, 0.86) * spec * 1.02;",
-    "    body += vColor * pow(1.0 - z, 2.2) * 0.23;",
-    "    float inside = smoothstep(1.0, 0.86, d);",
-    "    float halo = 0.26 * pow(disk, 3.0);",
-    "    col = body * inside + vColor * (inside * 0.045 + halo);",
-    "    col += vec3(1.0, 0.95, 0.82) * spec * inside * 0.32;",
-    "    col *= 0.93 + 0.07 * sin(uTime * 1.1 + vPhase);",
+    "    float inside = smoothstep(0.99, 0.84, d);",
+    "    if (inside < 0.004) discard;",
+    "    vec3 body = vColor * (0.4 + 0.76 * diffuse);",
+    "    body += vec3(1.0, 0.96, 0.86) * spec * 0.85;",
+    "    body += vColor * pow(1.0 - z, 2.2) * 0.19;",
+    "    body *= 0.94 + 0.06 * sin(uTime * 1.1 + vPhase);",
+    "    float halo = 0.16 * pow(disk, 3.0);",
+    "    outColor = vec4(body * inside + vColor * halo, clamp(inside + halo, 0.0, 1.0));",
+    "    return;",
     "  } else {",
     "    float angle = atan(p.y, p.x);",
     "    float shapeD = d + 0.055 * sin(angle * 3.0 + vPhase * 2.7) + 0.03 * sin(angle * 5.0 + vPhase * 1.4);",
@@ -664,9 +686,9 @@
     "    vec3 normal = vec3(p.x * 2.2, -p.y * 2.2, z);",
     "    vec3 light = normalize(vec3(-0.40, 0.62, 0.68));",
     "    float diffuse = max(dot(normal, light), 0.0);",
-    "    vec3 shade = mix(vec3(0.36, 0.50, 0.64), vColor, 0.4 + 0.6 * diffuse);",
-    "    shade += vec3(1.0, 0.98, 0.93) * pow(diffuse, 3.0) * 0.08;",
-    "    shade += vec3(0.03, 0.055, 0.075) * pow(1.0 - z, 2.0);",
+    "    vec3 shade = mix(vec3(0.34, 0.46, 0.59), vColor, 0.4 + 0.6 * diffuse);",
+    "    shade += vec3(1.0, 0.98, 0.93) * pow(diffuse, 3.0) * 0.065;",
+    "    shade += vec3(0.028, 0.05, 0.07) * pow(1.0 - z, 2.0);",
     "    float mask = smoothstep(0.985, 0.84, shapeD);",
     "    outColor = vec4(shade * mask, mask);",
     "    return;",
@@ -708,18 +730,18 @@
     "    + 0.26 * sin(vWorldPos.x * 0.55 + sin(vWorldPos.z * 0.41) * 1.25)",
     "    + 0.17 * sin(vWorldPos.z * 0.77 - vWorldPos.x * 0.22 + 1.1)",
     "    + 0.1 * sin((vWorldPos.x + vWorldPos.z) * 0.29 + 0.4);",
-    "  vec3 albedo = mix(vec3(0.29, 0.39, 0.47), vec3(0.57, 0.67, 0.74), clamp(snowTone, 0.0, 1.0));",
-    "  float wrap = 0.28 + 0.72 * ndl;",
-    "  vec3 lit = albedo * (vec3(0.2, 0.25, 0.31) + wrap * vec3(0.52, 0.59, 0.67));",
-    "  lit += vec3(0.02, 0.035, 0.055) * (1.0 - ndl);",
+    "  vec3 albedo = mix(vec3(0.45, 0.52, 0.58), vec3(0.86, 0.90, 0.92), clamp(snowTone, 0.0, 1.0));",
+    "  float wrap = 0.32 + 0.68 * ndl;",
+    "  vec3 lit = albedo * (vec3(0.28, 0.30, 0.33) + wrap * vec3(0.62, 0.65, 0.68));",
+    "  lit += vec3(0.025, 0.035, 0.045) * (1.0 - ndl);",
     "  // Clean, moonlit rims on the sculpted snow crests.",
-    "  lit += vec3(0.44, 0.57, 0.67) * pow(max(1.0 - N.y, 0.0), 0.65) * 0.28;",
+    "  lit += vec3(0.56, 0.60, 0.63) * pow(max(1.0 - N.y, 0.0), 0.65) * 0.30;",
     "  // Warm spill from the lights on the tree.",
-    "  float warm = exp(-r * r / 19.0);",
-    "  lit += vec3(1.0, 0.55, 0.24) * warm * (0.19 + 0.03 * sin(uTime * 1.35 + r * 0.85));",
+    "  float warm = exp(-r * r / 20.0);",
+    "  lit += vec3(1.0, 0.58, 0.27) * warm * (0.15 + 0.025 * sin(uTime * 1.35 + r * 0.85));",
     "  // A soft, cold shadow in the wind-sheltered hollow under the canopy.",
-    "  float canopy = 1.0 - smoothstep(1.3, 3.55, r);",
-    "  lit *= 1.0 - canopy * 0.18;",
+    "  float canopy = 1.0 - smoothstep(1.4, 4.4, r);",
+    "  lit *= 1.0 - canopy * 0.25;",
     "  float dist = distance(vWorldPos, uEye);",
     "  float fog = smoothstep(30.0, 92.0, dist);",
     "  vec3 fogCol = vec3(0.04, 0.095, 0.14);",
@@ -816,7 +838,9 @@
     this.contextLost = false;
     this.program = null;
     this.terrainProgram = null;
-    this.treeVao = null;
+    this.needleVao = null;
+    this.ornamentVao = null;
+    this.glowVao = null;
     this.snowVao = null;
     this.terrainVao = null;
     this.uniforms = {};
@@ -882,10 +906,16 @@
       }
       this.program = createProgram(gl, VERTEX_SHADER, FRAGMENT_SHADER);
       this.terrainProgram = createProgram(gl, TERRAIN_VERTEX_SHADER, TERRAIN_FRAGMENT_SHADER);
-      var treeBuffers = this._createPointVao(gl, this.geometry.data);
+      var needleBuffers = this._createPointVao(gl, this.geometry.needleData);
+      var ornamentBuffers = this._createPointVao(gl, this.geometry.ornamentData);
+      var glowBuffers = this._createPointVao(gl, this.geometry.glowData);
       var snowBuffers = this._createPointVao(gl, this.geometry.snowData);
-      this.treeVao = treeBuffers.vao;
-      this.treeVbo = treeBuffers.vbo;
+      this.needleVao = needleBuffers.vao;
+      this.needleVbo = needleBuffers.vbo;
+      this.ornamentVao = ornamentBuffers.vao;
+      this.ornamentVbo = ornamentBuffers.vbo;
+      this.glowVao = glowBuffers.vao;
+      this.glowVbo = glowBuffers.vbo;
       this.snowVao = snowBuffers.vao;
       this.snowVbo = snowBuffers.vbo;
 
@@ -1056,12 +1086,20 @@
     gl.bindVertexArray(this.snowVao);
     gl.drawArrays(gl.POINTS, 0, this.geometry.snowCount);
 
-    // 3. Needles, fairy lights and ornaments: additive HDR-like light, tested
-    //    against the snow/ground depth but never writing depth itself.
+    // 3. Green needles and glossy baubles use real alpha coverage, so they
+    //    paint rich colour over the bright snow instead of adding pale light.
     gl.depthMask(false);
+    gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+    gl.bindVertexArray(this.needleVao);
+    gl.drawArrays(gl.POINTS, 0, this.geometry.needleCount);
+    gl.bindVertexArray(this.ornamentVao);
+    gl.drawArrays(gl.POINTS, 0, this.geometry.ornamentCount);
+
+    // 4. Bulbs, frost sparkles and ground glints are additive light. Depth is
+    //    still tested against the snow and ground, but never written.
     gl.blendFuncSeparate(gl.ONE, gl.ONE, gl.ZERO, gl.ONE);
-    gl.bindVertexArray(this.treeVao);
-    gl.drawArrays(gl.POINTS, 0, this.geometry.count);
+    gl.bindVertexArray(this.glowVao);
+    gl.drawArrays(gl.POINTS, 0, this.geometry.glowCount);
     gl.bindVertexArray(null);
     gl.depthMask(true);
     gl.disable(gl.DEPTH_TEST);
@@ -1176,8 +1214,13 @@
       ok: this.ok,
       renderer: this.renderer,
       reason: this.reason,
-      pointCount: this.geometry.count + this.geometry.snowCount,
-      foliagePointCount: this.geometry.count,
+      pointCount:
+        this.geometry.needleCount +
+        this.geometry.ornamentCount +
+        this.geometry.glowCount +
+        this.geometry.snowCount,
+      foliagePointCount:
+        this.geometry.needleCount + this.geometry.ornamentCount + this.geometry.glowCount,
       snowPointCount: this.geometry.snowCount,
       counts: this.geometry.counts,
       terrain: {
