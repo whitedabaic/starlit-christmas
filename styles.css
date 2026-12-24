@@ -603,21 +603,20 @@ input:focus-visible {
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 2.2cqw;
-  max-width: 100%;
+  width: 100%;
 }
 
 .card-name {
   display: block;
-  max-width: 66cqw;
-  overflow: hidden;
+  padding: 0.04em 0.12em;
+  overflow: visible;
   color: var(--berry);
   font-family: var(--font-latin);
   font-weight: 600;
   font-style: italic;
-  line-height: 1.05;
+  line-height: 1.18;
   letter-spacing: 0.02em;
-  text-overflow: ellipsis;
+  text-align: center;
   text-shadow:
     0 1px 0 rgba(255, 255, 255, 0.65),
     0 0.5cqw 1.2cqw rgba(129, 34, 42, 0.12);
@@ -634,93 +633,6 @@ input:focus-visible {
 
 .card-name.name-len-l {
   font-size: 5cqw;
-}
-
-.name-edit {
-  flex: none;
-  padding: 0.5cqw 0.2cqw 0.2cqw;
-  appearance: none;
-  border: 0;
-  border-bottom: 1px solid rgba(143, 104, 61, 0.4);
-  border-radius: 0;
-  background: none;
-  color: #856e4d;
-  font: 500 2.15cqw/1.2 var(--font-sans);
-  letter-spacing: 0.08em;
-  white-space: nowrap;
-  cursor: pointer;
-  transition:
-    color 0.2s ease,
-    border-color 0.2s ease;
-}
-
-.name-edit:hover {
-  border-color: var(--berry);
-  color: var(--berry);
-}
-
-.name-form {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 1.2cqw;
-  width: 100%;
-  padding-top: 2.1cqw;
-}
-
-.name-form input {
-  width: 35cqw;
-  height: 6.3cqw;
-  padding: 0 1.4cqw;
-  border: 1px solid rgba(151, 116, 68, 0.55);
-  border-radius: 1.4cqw;
-  outline: none;
-  background: rgba(255, 252, 244, 0.72);
-  color: var(--berry);
-  font: italic 600 4.2cqw/1 var(--font-latin);
-  text-align: center;
-  box-shadow: inset 0 1px 3px rgba(60, 40, 10, 0.08);
-}
-
-.name-form input:focus {
-  border-color: var(--berry);
-  box-shadow: 0 0 0 0.5cqw rgba(164, 38, 50, 0.11);
-}
-
-.name-form input::placeholder {
-  color: #a38e70;
-  font-size: 3cqw;
-  font-style: normal;
-}
-
-.name-form button {
-  flex: none;
-  height: 6.3cqw;
-  padding: 0 1.6cqw;
-  border: 1px solid rgba(151, 116, 68, 0.5);
-  border-radius: 1.4cqw;
-  background: transparent;
-  color: #755c3c;
-  font: 500 2.5cqw/1 var(--font-sans);
-  white-space: nowrap;
-  cursor: pointer;
-  transition:
-    background 0.2s ease,
-    color 0.2s ease;
-}
-
-.name-form button:hover {
-  background: rgba(155, 117, 67, 0.11);
-}
-
-.name-form button[type="submit"] {
-  border-color: var(--pine);
-  background: var(--pine);
-  color: #f9edcf;
-}
-
-.name-form button[type="submit"]:hover {
-  background: #1b5445;
 }
 
 .card-title {

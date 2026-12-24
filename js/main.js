@@ -20,11 +20,6 @@
   var cardBtn = document.getElementById("cardBtn");
   var musicBtn = document.getElementById("musicBtn");
   var fireworkBtn = document.getElementById("fireworkBtn");
-  var nameDisplay = document.getElementById("nameDisplay");
-  var nameForm = document.getElementById("nameForm");
-  var nameInput = document.getElementById("nameInput");
-  var nameEditBtn = document.getElementById("nameEditBtn");
-  var nameCancel = document.getElementById("nameCancel");
   var cardName = document.getElementById("cardName");
   var liveRegion = document.getElementById("liveRegion");
   var webglFallback = document.getElementById("webglFallback");
@@ -40,7 +35,7 @@
   var state = {
     cardOpen: true,
     closing: false,
-    name: "xxx",
+    name: "高咏琪",
     angle: 0,
     targetAngle: 0,
     tilt: 0.11,
@@ -48,7 +43,6 @@
     directionIndex: 0,
     fps: 60,
     autoRotating: false,
-    editingName: false,
   };
 
   var reducedMotion = C.prefersReducedMotion();
@@ -62,10 +56,10 @@
   var totalFrames = 0;
   var resizeQueued = false;
 
-  var NAME_STORAGE_KEY = "starlit-christmas.name";
+  var DEFAULT_NAME = "高咏琪";
 
   // ---------------------------------------------------------------------------
-  // Name, title, persistence
+  // Recipient name: 高咏琪 by default, optionally overridden by ?name=
   // ---------------------------------------------------------------------------
 
   function normalizeName(raw) {
@@ -76,24 +70,14 @@
     return chars.slice(0, 12).join("");
   }
 
-  function readStoredName() {
+  function readRequestedName() {
     try {
       var query = new URLSearchParams(window.location.search).get("name");
       if (query && normalizeName(query)) return normalizeName(query);
-      var saved = window.localStorage.getItem(NAME_STORAGE_KEY);
-      if (saved && normalizeName(saved)) return normalizeName(saved);
     } catch (error) {
-      // file:// or privacy modes may decline storage; the default still works.
+      /* file:// and older engines may restrict URL parsing; keep the default. */
     }
-    return "xxx";
-  }
-
-  function saveName(name) {
-    try {
-      window.localStorage.setItem(NAME_STORAGE_KEY, name);
-    } catch (error) {
-      /* The greeting still works without persistence. */
-    }
+    return DEFAULT_NAME;
   }
 
   function setName(name) {
@@ -106,39 +90,8 @@
     cardName.className = "card-name name-len-" + classSize;
     var nodes = document.querySelectorAll("[data-name]");
     for (var i = 0; i < nodes.length; i++) nodes[i].textContent = next;
-    document.title = next === "xxx" ? "星愿之夜 · 圣诞快乐" : next + "，圣诞快乐 · 星愿之夜";
+    document.title = next + "，圣诞快乐 · 星愿之夜";
     return true;
-  }
-
-  function beginNameEdit() {
-    if (!state.cardOpen || state.closing) return;
-    state.editingName = true;
-    nameDisplay.hidden = true;
-    nameForm.hidden = false;
-    nameInput.value = state.name === "xxx" ? "" : state.name;
-    nameInput.focus({ preventScroll: true });
-    nameInput.select();
-  }
-
-  function endNameEdit(shouldSave) {
-    if (!state.editingName) return;
-    var next = normalizeName(nameInput.value);
-    if (shouldSave && next) {
-      setName(next);
-      saveName(next);
-      liveRegion.textContent = "贺卡上的名字已改成 " + next + "。";
-    }
-    state.editingName = false;
-    nameForm.hidden = true;
-    nameDisplay.hidden = false;
-    if (!state.closing && state.cardOpen) nameEditBtn.focus({ preventScroll: true });
-  }
-
-  function resetNameEditor() {
-    state.editingName = false;
-    nameForm.hidden = true;
-    nameDisplay.hidden = false;
-    nameInput.value = "";
   }
 
   // ---------------------------------------------------------------------------
@@ -166,7 +119,6 @@
   function closeCard(source) {
     if (!state.cardOpen || state.closing) return;
     clearPendingHide();
-    resetNameEditor();
     state.cardOpen = false;
     state.closing = true;
     greetingLayer.classList.add("is-closing");
@@ -196,7 +148,6 @@
   function openCard() {
     if (state.cardOpen && !state.closing) return;
     clearPendingHide();
-    resetNameEditor();
     state.cardOpen = true;
     state.closing = false;
     greetingLayer.hidden = false;
@@ -225,29 +176,6 @@
 
   enterBtn.addEventListener("click", function () {
     closeCard("button");
-  });
-
-  // ---------------------------------------------------------------------------
-  // Name editor events
-  // ---------------------------------------------------------------------------
-
-  nameEditBtn.addEventListener("click", beginNameEdit);
-
-  nameForm.addEventListener("submit", function (event) {
-    event.preventDefault();
-    endNameEdit(true);
-  });
-
-  nameCancel.addEventListener("click", function () {
-    endNameEdit(false);
-  });
-
-  nameInput.addEventListener("keydown", function (event) {
-    if (event.key === "Escape") {
-      event.preventDefault();
-      event.stopPropagation();
-      endNameEdit(false);
-    }
   });
 
   // ---------------------------------------------------------------------------
@@ -390,7 +318,7 @@
     if (event.defaultPrevented) return;
 
     if (state.cardOpen) {
-      if (event.key === "Escape" && !state.editingName) {
+      if (event.key === "Escape") {
         event.preventDefault();
         closeCard("escape");
       }
@@ -534,7 +462,7 @@
     }
   });
 
-  setName(readStoredName());
+  setName(readRequestedName());
   setSceneInert(true);
   fireworks.setMode("card");
   greetingLayer.inert = false;
@@ -556,7 +484,6 @@
         cardHidden: greetingLayer.hidden,
         sceneReady: app.classList.contains("scene-ready"),
         name: state.name,
-        editingName: state.editingName,
         angle: state.angle,
         targetAngle: state.targetAngle,
         tilt: state.tilt,

@@ -132,10 +132,10 @@ async function runDesktop() {
       };
     });
 
-    await step("desktop: 初始弹出贺卡、默认祝福对象为 xxx、其余场景不可聚焦", async () => {
+    await step("desktop: 初始弹出贺卡、默认祝福对象为高咏琪、其余场景不可聚焦", async () => {
       const s = await state(page);
       assert.equal(s.cardOpen, true);
-      assert.equal(s.name, "xxx");
+      assert.equal(s.name, "高咏琪");
       assert.equal(s.sceneReady, false);
       assert.equal(s.cardHidden, false);
       assert.equal(s.snowCount >= 150, true, `snow=${s.snowCount}`);
@@ -152,8 +152,9 @@ async function runDesktop() {
           paperBackground: getComputedStyle(paper).backgroundImage,
           paperOverflow: paper.scrollHeight - paper.clientHeight,
           titleText: document.querySelector("#cardName").textContent,
-          titleHasWish: heading.includes("xxx") && heading.includes("圣诞快乐"),
+          titleHasWish: heading.includes("高咏琪") && heading.includes("圣诞快乐"),
           titleContained: title.scrollWidth <= title.clientWidth + 1,
+          pageTitle: document.title,
           heading: heading.slice(0, 100),
           sceneInert: [...document.querySelectorAll(".scene-ui")].every((el) => el.inert),
           worldInert: document.querySelector("#world").inert,
@@ -165,8 +166,9 @@ async function runDesktop() {
       assert.equal(ui.insideViewport, true);
       assert.equal(ui.paperBackground.includes("gradient"), true);
       assert.equal(Math.abs(ui.paperOverflow) <= 1, true, `paper overflow=${ui.paperOverflow}`);
-      assert.equal(ui.titleText, "xxx");
+      assert.equal(ui.titleText, "高咏琪");
       assert.equal(ui.titleHasWish, true, ui.heading);
+      assert.equal(ui.pageTitle, "高咏琪，圣诞快乐 · 星愿之夜");
       assert.equal(ui.titleContained, true);
       assert.equal(ui.sceneInert, true);
       assert.equal(ui.worldInert, true);
@@ -184,70 +186,67 @@ async function runDesktop() {
       metrics.desktop.autoLaunchesBeforeClose = s.fireworks.autoLaunches;
     });
 
-    await step("desktop: 点击贺卡内部不会关闭，点击换名字可修改并持久化", async () => {
+    await step("desktop: 点击贺卡内部不会关闭，高咏琪三字完整显示且换名字已移除", async () => {
       await page.evaluate(() => {
         document.querySelector(".card-wish").dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true }));
       });
       assert.equal((await state(page)).cardOpen, true);
 
-      await clickElement(page, "#nameEditBtn");
-      let edit = await page.evaluate(() => ({
-        formHidden: document.querySelector("#nameForm").hidden,
-        displayHidden: document.querySelector("#nameDisplay").hidden,
-        focused: document.activeElement && document.activeElement.id,
-      }));
-      assert.deepEqual(edit, { formHidden: false, displayHidden: true, focused: "nameInput" });
-
-      await page.evaluate(() => {
-        const input = document.querySelector("#nameInput");
-        input.value = "一二三四五六七八九十冬安";
-        input.dispatchEvent(new Event("input", { bubbles: true }));
-        document.querySelector("#nameForm").requestSubmit();
-      });
-      let s = await state(page);
-      assert.equal(s.name, "一二三四五六七八九十冬安");
-      const longCheck = await page.evaluate(() => {
-        const el = document.querySelector("#cardName");
+      const info = await page.evaluate(() => {
+        const name = document.querySelector("#cardName");
+        const line = document.querySelector(".name-line");
+        const area = document.querySelector(".card-name-area");
+        const paper = document.querySelector(".card-paper");
+        const range = document.createRange();
+        range.selectNodeContents(name);
+        const glyph = range.getBoundingClientRect();
+        const nameRect = name.getBoundingClientRect();
+        const areaRect = area.getBoundingClientRect();
+        const paperRect = paper.getBoundingClientRect();
         return {
-          text: el.textContent,
-          cls: el.className,
-          lineWidth: document.querySelector(".name-line").scrollWidth,
-          paperWidth: document.querySelector(".card-paper").clientWidth,
+          text: name.textContent,
+          sceneText: document.querySelector(".scene-kicker [data-name]").textContent,
+          heading: document.querySelector("#greetingTitle").textContent,
           title: document.title,
+          nameClass: name.className,
+          editArtifacts: document.querySelectorAll(
+            "#nameEditBtn, .name-edit, #nameForm, .name-form, #nameInput, #nameCancel"
+          ).length,
+          visibleTextHasEdit: document.body.innerText.includes("换名字"),
+          overflow: getComputedStyle(name).overflow,
+          lineOverflow: line.scrollWidth - line.clientWidth,
+          glyph: { left: glyph.left, right: glyph.right, top: glyph.top, bottom: glyph.bottom, width: glyph.width },
+          nameRect: { left: nameRect.left, right: nameRect.right, top: nameRect.top, bottom: nameRect.bottom },
+          areaRect: { left: areaRect.left, right: areaRect.right, top: areaRect.top, bottom: areaRect.bottom },
+          paperRect: { left: paperRect.left, right: paperRect.right, top: paperRect.top, bottom: paperRect.bottom },
         };
       });
-      assert.equal(longCheck.text, "一二三四五六七八九十冬安");
-      assert.equal(longCheck.cls.includes("name-len-l"), true);
-      assert.equal(longCheck.lineWidth <= longCheck.paperWidth, true, JSON.stringify(longCheck));
-      assert.equal(longCheck.title.includes("一二三四五六七八九十冬安"), true);
+      assert.equal(info.text, "高咏琪");
+      assert.equal(info.sceneText, "高咏琪");
+      assert.ok(info.heading.includes("高咏琪") && info.heading.includes("圣诞快乐"));
+      assert.equal(info.title, "高咏琪，圣诞快乐 · 星愿之夜");
+      assert.equal(info.nameClass, "card-name name-len-s");
+      assert.equal(info.editArtifacts, 0);
+      assert.equal(info.visibleTextHasEdit, false);
+      assert.equal(info.overflow, "visible");
+      assert.ok(info.lineOverflow <= 1, `line overflow=${info.lineOverflow}`);
+      assert.ok(info.glyph.left >= info.areaRect.left + 4, JSON.stringify(info.glyph));
+      assert.ok(info.glyph.right <= info.areaRect.right - 4, JSON.stringify(info.glyph));
+      assert.ok(info.glyph.left >= info.paperRect.left && info.glyph.right <= info.paperRect.right, JSON.stringify(info.glyph));
+      assert.ok(info.glyph.top >= info.paperRect.top && info.glyph.bottom <= info.paperRect.bottom, JSON.stringify(info.glyph));
+      assert.ok(info.glyph.width > 90, `three-char name glyph width=${info.glyph.width}`);
+      assert.ok(info.nameRect.left >= info.areaRect.left && info.nameRect.right <= info.areaRect.right);
 
-      await clickElement(page, "#nameEditBtn");
-      await page.evaluate(() => {
-        document.querySelector("#nameInput").value = "小明";
-        document.querySelector("#nameForm").requestSubmit();
-      });
-      s = await state(page);
-      assert.equal(s.name, "小明");
-      const names = await page.evaluate(() => ({
-        stored: localStorage.getItem("starlit-christmas.name"),
-        card: document.querySelector("#cardName").textContent,
-        scene: document.querySelector(".scene-kicker [data-name]").textContent,
-        heading: document.querySelector("#greetingTitle").textContent,
-        title: document.title,
-      }));
-      assert.equal(names.stored, "小明");
-      assert.equal(names.card, "小明");
-      assert.equal(names.scene, "小明");
-      assert.ok(names.heading.includes("小明") && names.heading.includes("圣诞快乐"));
-      assert.equal(names.title, "小明，圣诞快乐 · 星愿之夜");
-
+      // A previously saved old name must no longer override the new fixed recipient.
+      await page.evaluate(() => localStorage.setItem("starlit-christmas.name", "旧名字"));
       await page.reload({ waitUntil: "load" });
       await waitForChristmas(page, 10);
-      s = await state(page);
+      const s = await state(page);
       assert.equal(s.cardOpen, true);
-      assert.equal(s.name, "小明");
+      assert.equal(s.name, "高咏琪");
       const restored = await page.evaluate(() => document.querySelector("#cardName").textContent);
-      assert.equal(restored, "小明");
+      assert.equal(restored, "高咏琪");
+      await page.evaluate(() => localStorage.removeItem("starlit-christmas.name"));
     });
 
     await step("desktop: 点击卡片以外区域关闭贺卡，圣诞树与新雪景出现，旧底部提示已移除", async () => {
@@ -453,12 +452,13 @@ async function runDesktop() {
 
     await step("file:// 双击可离线运行，且不发起任何网络请求", async () => {
       const { page: filePage, errors: fileErrors, requests: fileRequests } = await newDiagnosticPage(browser.context);
-      await filePage.goto(pathToFileURL(path.join(ROOT, "index.html")).href, { waitUntil: "load" });
+      const fileUrl = pathToFileURL(path.join(ROOT, "index.html")).href + "?name=" + encodeURIComponent("小明");
+      await filePage.goto(fileUrl, { waitUntil: "load" });
       await waitForChristmas(filePage, 12);
       const fs = await state(filePage);
       assert.equal(fs.cardOpen, true);
       assert.equal(fs.webgl.ok, true);
-      assert.equal(fs.name, "xxx");
+      assert.equal(fs.name, "小明");
       assert.ok(fs.snowCount > 0);
       const nonFile = fileRequests.filter((url) => !url.startsWith("file:") && !url.startsWith("data:"));
       assert.deepEqual(nonFile, []);
@@ -508,7 +508,7 @@ async function runMobile() {
       assert.ok(Math.abs(info.paperOverflowX) <= 1 && Math.abs(info.paperOverflowY) <= 1);
       assert.ok(info.pageOverflowX <= 1);
       assert.ok(info.titleWidth <= 1);
-      assert.ok(info.heading.includes("xxx") && info.heading.includes("圣诞快乐"));
+      assert.ok(info.heading.includes("高咏琪") && info.heading.includes("圣诞快乐"));
       let s = await state(page);
       assert.equal(s.webgl.ok, true);
       assert.equal(/swiftshader|llvmpipe|software/i.test(s.webgl.renderer), false);
