@@ -170,9 +170,37 @@
     var perStrand = 126;
     var lightYStart = 0.62;
     var lightYSpan = TREE_TOP_Y - TREE_BASE_Y - 1.12;
+
+    // Drop bulbs at equal distances along each unchanged helix. Sampling by
+    // height alone crowded them near the narrow crown and left gaps near the
+    // wide skirt; arc-length sampling keeps the same spiral, but gives every
+    // bulb the same breathing room from bottom to top.
+    var HELIX_STEPS = 512;
+    var helixArc = new Float32Array(HELIX_STEPS + 1);
+    for (var ha = 1; ha <= HELIX_STEPS; ha++) {
+      var hm = (ha - 0.5) / HELIX_STEPS;
+      var hy = lightYStart + hm * lightYSpan;
+      var hr = radiusAt(hy) + 0.085;
+      var hpitch = hr * TAU * 2.92;
+      helixArc[ha] = helixArc[ha - 1] + Math.sqrt(hpitch * hpitch + lightYSpan * lightYSpan) / HELIX_STEPS;
+    }
+    function helixParamAt(u) {
+      var target = clamp(u, 0, 1) * helixArc[HELIX_STEPS];
+      var lo = 0;
+      var hi = HELIX_STEPS;
+      while (lo + 1 < hi) {
+        var mid = (lo + hi) >> 1;
+        if (helixArc[mid] <= target) lo = mid;
+        else hi = mid;
+      }
+      var part = (target - helixArc[lo]) / (helixArc[hi] - helixArc[lo] || 1);
+      return (lo + part) / HELIX_STEPS;
+    }
+
+    var helixPoints = [];
     for (var s = 0; s < strands; s++) {
       for (var li = 0; li < perStrand; li++) {
-        var ltt = li / (perStrand - 1);
+        var ltt = helixParamAt(li / (perStrand - 1));
         var ly = lightYStart + ltt * lightYSpan;
         var la = s * (TAU / strands) + ltt * TAU * 2.92 + 0.36;
         var lr = radiusAt(ly) + 0.085 + (rng() - 0.5) * 0.035;
@@ -189,10 +217,44 @@
         var big = li % 4 === 0;
         // Large soft sprites around a tiny bright core: the overlapping halos
         // join into one continuous ribbon of warm light along each helix.
-        var lsize = big ? 0.3 + rng() * 0.075 : 0.19 + rng() * 0.055;
+        var lsize = big ? 0.31 + rng() * 0.05 : 0.25 + rng() * 0.045;
         add(lx, ly2, lz, lcolor, lsize, rng() * TAU, 1);
+        helixPoints.push([lx, ly2, lz, lsize]);
       }
     }
+
+    var lightSpacingMin = Infinity;
+    var lightSpacingMax = 0;
+    var lightSpacingSum = 0;
+    var lightZones = [0, 0, 0, 0, 0, 0];
+    var lightMinSize = Infinity;
+    var lightMaxSize = 0;
+    for (var lpi = 0; lpi < helixPoints.length; lpi++) {
+      var lp = helixPoints[lpi];
+      var nearestLight = Infinity;
+      for (var lpj = 0; lpj < helixPoints.length; lpj++) {
+        if (lpj === lpi) continue;
+        var lq = helixPoints[lpj];
+        var ld = Math.hypot(lp[0] - lq[0], lp[1] - lq[1], lp[2] - lq[2]);
+        if (ld < nearestLight) nearestLight = ld;
+      }
+      lightSpacingMin = Math.min(lightSpacingMin, nearestLight);
+      lightSpacingMax = Math.max(lightSpacingMax, nearestLight);
+      lightSpacingSum += nearestLight;
+      lightMinSize = Math.min(lightMinSize, lp[3]);
+      lightMaxSize = Math.max(lightMaxSize, lp[3]);
+      var lzone = Math.min(5, Math.max(0, Math.floor(((lp[1] - lightYStart) / lightYSpan) * 6)));
+      lightZones[lzone]++;
+    }
+    var lightStats = {
+      helixCount: helixPoints.length,
+      minSize: lightMinSize,
+      maxSize: lightMaxSize,
+      spacingMin: lightSpacingMin,
+      spacingMean: lightSpacingSum / helixPoints.length,
+      spacingMax: lightSpacingMax,
+      zonesLowToHigh: lightZones,
+    };
 
     // Jewel-toned ornaments, with a tiny golden cap-light above each one.
     var ornamentPalette = [
@@ -264,6 +326,7 @@
       ornamentCount: ornamentValues.length / 9,
       glowData: new Float32Array(glowValues),
       glowCount: glowValues.length / 9,
+      lightStats: lightStats,
       counts: counts,
     };
   }
@@ -1429,6 +1492,7 @@
       trunkPointCount: this.geometry.trunkCount,
       needlePointCount: 0,
       snowPointCount: 0,
+      lightStats: this.geometry.lightStats,
       counts: this.geometry.counts,
       terrain: {
         vertices: this.terrain.vertexCount,

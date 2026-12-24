@@ -108,7 +108,7 @@ async function runDesktop() {
     await page.goto(`${ORIGIN}/`, { waitUntil: "load" });
     await waitForChristmas(page, 16);
 
-    await step("desktop: WebGL2 使用硬件 GPU，松枝贴合 438 盏灯，积雪改成枝叶上的实体雪帽", async () => {
+    await step("desktop: WebGL2 使用硬件 GPU，灯珠均匀分布并放大，积雪是枝叶上的实体雪帽", async () => {
       const s = await state(page);
       assert.equal(s.webgl.ok, true, s.webgl.reason);
       assert.equal(s.webgl.layerMode, "ground");
@@ -119,6 +119,12 @@ async function runDesktop() {
       assert.equal(s.webgl.pointCount < 1500, true, `points=${s.webgl.pointCount}`);
       assert.equal(s.webgl.counts.ornaments, 60);
       assert.equal(s.webgl.counts.lights, 438);
+      assert.equal(s.webgl.lightStats.helixCount, 378);
+      assert.equal(s.webgl.lightStats.minSize >= 0.24, true, `smallest light=${s.webgl.lightStats.minSize}`);
+      assert.equal(s.webgl.lightStats.maxSize <= 0.37, true, `largest light=${s.webgl.lightStats.maxSize}`);
+      assert.equal(s.webgl.lightStats.spacingMin > 0.26, true, `closest lights=${s.webgl.lightStats.spacingMin}`);
+      assert.equal(s.webgl.lightStats.spacingMax / s.webgl.lightStats.spacingMin < 1.22, true, JSON.stringify(s.webgl.lightStats));
+      assert.equal(s.webgl.lightStats.zonesLowToHigh[0] > s.webgl.lightStats.zonesLowToHigh[5] * 2, true, JSON.stringify(s.webgl.lightStats));
       assert.equal(s.webgl.counts.snowcaps, 0);
       assert.equal(s.webgl.snowPointCount, 0);
       assert.equal(s.webgl.foliage.tiers, 30);
