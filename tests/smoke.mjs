@@ -150,7 +150,7 @@ async function runDesktop() {
       };
     });
 
-    await step("desktop: 四角礼盒堆形状各异，有歪斜和侧倒的大盒，数量多且高度不到树一半", async () => {
+    await step("desktop: 四角礼盒堆形状各异，有 90° 翻倒的大盒，数量多且高度不到树一半", async () => {
       const s = await state(page);
       const gifts = s.webgl.gifts;
       assert.equal(gifts.boxes, 41);
@@ -159,12 +159,12 @@ async function runDesktop() {
       assert.equal(gifts.maxStackDepth, 4);
       assert.equal(gifts.bows, 18);
       assert.equal(gifts.tiltedBoxes, 8);
-      assert.ok(gifts.maxTilt > 1.4, JSON.stringify(gifts));
+      assert.ok(Math.abs(gifts.maxTilt - Math.PI / 2) < 1e-6, JSON.stringify(gifts));
       assert.ok(gifts.vertices > 9000 && gifts.triangles > 3000, JSON.stringify(gifts));
       assert.ok(gifts.maxWidth > gifts.minWidth * 2, JSON.stringify(gifts));
       assert.ok(gifts.maxHeight > gifts.minHeight * 2, JSON.stringify(gifts));
       assert.ok(gifts.maxStackHeight > gifts.maxHeight * 1.5, JSON.stringify(gifts));
-      assert.ok(gifts.maxExtent > 4.5 && gifts.maxExtent < 4.9, JSON.stringify(gifts));
+      assert.ok(gifts.maxExtent > 4.8 && gifts.maxExtent < 5.05, JSON.stringify(gifts));
       assert.ok(gifts.maxStackHeight <= gifts.heightLimit, JSON.stringify(gifts));
       assert.ok(gifts.maxTopY <= gifts.topLimitY, JSON.stringify(gifts));
       metrics.desktop.gifts = gifts;

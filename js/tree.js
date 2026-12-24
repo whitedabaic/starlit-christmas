@@ -981,8 +981,8 @@
         depths: [0.62, 0.94, 0.9, 0.56, 0.61],
         heights: [0.52, 0.85, 0.78, 0.54, 0.62],
         tops: [0, 2, 2, 1, 1],
-        topTips: { 1: [0.12, 0.95] },
-        baseTips: { 0: [0.02, 0.3] },
+        topTips: { 1: [0, Math.PI * 0.5] },
+        baseTips: { 0: [Math.PI * 0.5, 0] },
       },
       {
         angle: 2.38,
@@ -990,8 +990,8 @@
         depths: [0.62, 0.95, 0.88, 0.6],
         heights: [0.56, 0.88, 0.78, 0.62],
         tops: [2, 1, 2, 0],
-        topTips: { 1: [1.45, -0.12] },
-        baseTips: { 3: [0.42, -0.22] },
+        topTips: { 1: [Math.PI * 0.5, 0] },
+        baseTips: { 3: [0, Math.PI * 0.5] },
       },
       {
         angle: 3.96,
@@ -999,8 +999,8 @@
         depths: [0.92, 0.95, 0.58, 0.64],
         heights: [0.82, 0.88, 0.56, 0.64],
         tops: [0, 2, 3, 1],
-        topTips: { 2: [0.1, -1.02] },
-        baseTips: { 0: [0.16, 0.3] },
+        topTips: { 2: [0, -Math.PI * 0.5] },
+        baseTips: { 0: [Math.PI * 0.5, 0] },
       },
       {
         angle: 5.49,
@@ -1008,8 +1008,8 @@
         depths: [0.6, 0.94, 0.9, 0.62, 0.58],
         heights: [0.56, 0.86, 0.78, 0.62, 0.58],
         tops: [1, 2, 0, 2, 1],
-        topTips: { 3: [-0.1, 1.02] },
-        baseTips: { 2: [-0.2, 0.34] },
+        topTips: { 3: [Math.PI * 0.5, 0] },
+        baseTips: { 2: [0, -Math.PI * 0.5] },
       },
     ];
 
@@ -1603,6 +1603,7 @@
     var aspect = w / h;
     var dist = Math.max(20.8, 3.5 / (0.78 * this.tanHalf * aspect) + 2.4);
     if (h < 560 && aspect > 1) dist *= 1.12;
+    if (w < 360 && aspect < 0.75) dist *= 1.1;
     this.distance = Math.min(dist, 40);
     this._updateCamera();
   };
