@@ -89,15 +89,15 @@
 
   function buildGeometry() {
     var rng = mulberry32(0xdec25a);
-    var needleValues = [];
+    var trunkValues = [];
     var ornamentValues = [];
     var glowValues = [];
     var snowValues = [];
-    var counts = { needles: 0, lights: 0, frost: 0, ornaments: 0, snowcaps: 0 };
+    var counts = { needles: 0, trunk: 0, lights: 0, frost: 0, ornaments: 0, snowcaps: 0 };
 
     function add(x, y, z, color, size, phase, kind) {
       var target;
-      if (kind === 0) target = needleValues;
+      if (kind === 0) target = trunkValues;
       else if (kind === 3) target = ornamentValues;
       else if (kind === 4) target = snowValues;
       else target = glowValues;
@@ -112,21 +112,18 @@
         phase,
         kind
       );
-      if (kind === 0) counts.needles++;
+      if (kind === 0) counts.trunk++;
       else if (kind === 1) counts.lights++;
       else if (kind === 2) counts.frost++;
       else if (kind === 3) counts.ornaments++;
       else counts.snowcaps++;
     }
 
-    var NEEDLE_LOW = [4, 42, 15];
-    var NEEDLE_MID = [10, 88, 28];
-    var NEEDLE_TIP = [34, 148, 51];
-    var NEEDLE_BRIGHT = [84, 207, 87];
     var SNOW_A = [205, 231, 232];
     var SNOW_B = [151, 203, 211];
 
-    // A warm trunk peeks out below the lowest boughs.
+    // A warm trunk peeks out below the lowest boughs. It is the only kind-0
+    // point sprite left; all green comes from the solid foliage mesh.
     for (var tr = 0; tr < 130; tr++) {
       var ty = -0.16 + rng() * 0.9;
       var trr = Math.sqrt(rng()) * 0.22 * (0.84 + 0.16 * (1 - clamp(ty, 0, 1)));
@@ -135,8 +132,9 @@
       add(Math.cos(ta) * trr, ty, Math.sin(ta) * trr, tcol, 0.05 + rng() * 0.045, rng() * TAU, 0);
     }
 
-    // 36 bough tiers. Each tier has radial branches, side twigs, needle fans,
-    // and thick pillows of snow resting on the upper side of many boughs.
+    // 36 tiers of snow and frost follow the bough layout. There are no green
+    // point sprites here: the solid foliage mesh is the only part that draws
+    // leaves.
     var levels = 36;
     for (var level = 0; level < levels; level++) {
       var lt = (level + 0.55) / levels;
@@ -144,7 +142,6 @@
       var coneR = radiusAt(tierY);
       var branchCount = Math.round(10 + 16 * Math.pow(1 - lt, 0.72));
       var tierStart = level * 2.39996323 + rng() * 0.3;
-      var branchTint = 0.85 + 0.34 * rng();
 
       for (var b = 0; b < branchCount; b++) {
         var theta = tierStart + (b / branchCount) * TAU + (rng() - 0.5) * 0.34;
@@ -152,94 +149,6 @@
         var startRadius = coneR * (0.07 + 0.13 * rng());
         var droop = (0.27 + 0.34 * (1 - lt)) * (0.72 + 0.34 * rng());
         var fan = (rng() - 0.5) * 0.28;
-        // The opaque tiered foliage mesh carries the main silhouette; these
-        // brighter particles are only a fine needle fringe around its edge.
-        var pointCount = 10 + Math.floor(rng() * 4);
-
-        for (var k = 0; k < pointCount; k++) {
-          var u = Math.pow((k + 0.5) / pointCount, 0.9);
-          var r = startRadius + (endRadius - startRadius) * u;
-          var angle = theta + fan * u + Math.sin(u * Math.PI * 1.2 + level) * 0.035;
-          var yy = tierY - droop * Math.pow(u, 1.48) + (rng() - 0.5) * 0.1;
-          var rr = r + (rng() - 0.5) * 0.09;
-
-          var ct = clamp(u + (rng() - 0.5) * 0.24, 0, 1);
-          var col = mixColor(NEEDLE_LOW, NEEDLE_MID, clamp(ct * 1.75, 0, 1));
-          if (ct > 0.42) {
-            var tipMix = (ct - 0.42) / 0.58;
-            col = mixColor(col, tipMix > 0.72 && rng() > 0.58 ? NEEDLE_BRIGHT : NEEDLE_TIP, tipMix * (0.55 + 0.4 * rng()));
-          }
-          col = [
-            clamp(col[0] * branchTint + (rng() - 0.5) * 6, 0, 255),
-            clamp(col[1] * branchTint + (rng() - 0.5) * 7, 0, 255),
-            clamp(col[2] * branchTint + (rng() - 0.5) * 6, 0, 255),
-          ];
-          if (u > 0.66) {
-            add(
-              Math.cos(angle) * rr,
-              yy,
-              Math.sin(angle) * rr,
-              col,
-              0.052 + u * 0.033 + rng() * 0.024,
-              rng() * TAU,
-              0
-            );
-          }
-        }
-
-        // A feathery fan at the outer end of every bough. These brighter
-        // clusters give the silhouette its scalloped pine-branch edge.
-        var fanCount = 4 + Math.floor(rng() * 2);
-        for (var fn = 0; fn < fanCount; fn++) {
-          var fU = 0.77 + rng() * 0.25;
-          var fR = startRadius + (endRadius - startRadius) * fU;
-          var fA = theta + fan * fU + (rng() - 0.5) * 0.3;
-          var fY = tierY - droop * Math.pow(fU, 1.48) + (rng() - 0.5) * 0.12 - 0.018;
-          var fCol = mixColor(NEEDLE_TIP, NEEDLE_BRIGHT, 0.12 + rng() * 0.74);
-          fCol = [
-            clamp(fCol[0] * branchTint, 0, 255),
-            clamp(fCol[1] * branchTint, 0, 255),
-            clamp(fCol[2] * branchTint, 0, 255),
-          ];
-          add(
-            Math.cos(fA) * (fR + (rng() - 0.5) * 0.12),
-            fY,
-            Math.sin(fA) * (fR + (rng() - 0.5) * 0.12),
-            fCol,
-            0.052 + rng() * 0.03,
-            rng() * TAU,
-            0
-          );
-        }
-
-        // Forked twig on some branches gives the silhouette an organic edge.
-        if (rng() < 0.32) {
-          var dir = rng() < 0.5 ? -1 : 1;
-          var forkU = 0.45 + 0.27 * rng();
-          var forkTheta = theta + fan * forkU + dir * (0.22 + 0.18 * rng());
-          var forkStartR = startRadius + (endRadius - startRadius) * forkU;
-          var forkEndR = forkStartR + (endRadius - forkStartR) * (0.55 + 0.28 * rng());
-          var forkPoints = 3 + Math.floor(rng() * 2);
-          for (var fk = 0; fk < forkPoints; fk++) {
-            var fv = (fk + 1) / forkPoints;
-            var fr = forkStartR + (forkEndR - forkStartR) * fv;
-            var fu = clamp(forkU + (1 - forkU) * fv * 0.96, 0, 1);
-            var fy = tierY - droop * Math.pow(fu, 1.48) - 0.028 * fv + (rng() - 0.5) * 0.055;
-            var fcol = mixColor(NEEDLE_MID, NEEDLE_TIP, 0.3 + fv * 0.64);
-            fcol = fcol.map(function (channel) {
-              return clamp(channel * branchTint, 0, 255);
-            });
-            add(
-              Math.cos(forkTheta) * fr,
-              fy,
-              Math.sin(forkTheta) * fr,
-              fcol,
-              0.046 + 0.027 * rng(),
-              rng() * TAU,
-              0
-            );
-          }
-        }
 
         // Little ice crystals glinting at the outer tips.
         if (rng() < 0.04) {
@@ -255,7 +164,7 @@
 
         // Just enough snow along the outer boughs to read as clumps resting on
         // green branches. Green stays the dominant colour; white is the accent.
-        // These depth-tested sprites really sit over the needles and lights.
+        // These depth-tested sprites sit over the foliage and lights.
         var snowChance = 0.13 + 0.3 * lt;
         if (rng() < snowChance) {
           var puffCount = 4 + Math.floor(rng() * 3);
@@ -315,26 +224,6 @@
             );
           }
         }
-      }
-    }
-
-    // A finer, brighter crown closes the silhouette at the top.
-    for (var tip = 0; tip < 52; tip++) {
-      var tipY = 9.5 + rng() * 0.53;
-      var tipR = Math.max(radiusAt(tipY) * (0.45 + 0.55 * rng()), 0.025);
-      var tipA = rng() * TAU;
-      var tipCol = mixColor(NEEDLE_MID, NEEDLE_BRIGHT, 0.35 + rng() * 0.55);
-      add(Math.cos(tipA) * tipR, tipY, Math.sin(tipA) * tipR, tipCol, 0.045 + rng() * 0.027, rng() * TAU, 0);
-      if (rng() < 0.25) {
-        add(
-          Math.cos(tipA) * (tipR + 0.02),
-          tipY + 0.045,
-          Math.sin(tipA) * (tipR + 0.02),
-          mixColor([207, 228, 241], [245, 250, 253], rng()),
-          0.065 + rng() * 0.045,
-          rng() * TAU,
-          4
-        );
       }
     }
 
@@ -442,8 +331,8 @@
     }
 
     return {
-      needleData: new Float32Array(needleValues),
-      needleCount: needleValues.length / 9,
+      trunkData: new Float32Array(trunkValues),
+      trunkCount: trunkValues.length / 9,
       ornamentData: new Float32Array(ornamentValues),
       ornamentCount: ornamentValues.length / 9,
       glowData: new Float32Array(glowValues),
@@ -613,7 +502,21 @@
 
   var LIGHT_Y_START = 0.62;
   var LIGHT_Y_SPAN = TREE_TOP_Y - TREE_BASE_Y - 1.12;
+  var FOLIAGE_Y_START = 0.68;
+  var FOLIAGE_Y_END = 9.48;
   var FOLIAGE_SCALE = 0.82;
+  // The lowest boughs carry a wider, leafier skirt. This reach fades out
+  // over the lower 42% of the tree so the crown keeps its original profile.
+  var FOLIAGE_LOWER_REACH = 0.17;
+  var FOLIAGE_LOWER_SPAN = 0.42;
+  var FOLIAGE_LOWER_CURVE = 1.35;
+  var FOLIAGE_LOWER_LOBES = 7;
+
+  function foliageScaleAt(y) {
+    var t = clamp((y - FOLIAGE_Y_START) / (FOLIAGE_Y_END - FOLIAGE_Y_START), 0, 1);
+    var skirt = Math.pow(Math.max(0, 1 - t / FOLIAGE_LOWER_SPAN), FOLIAGE_LOWER_CURVE);
+    return FOLIAGE_SCALE + FOLIAGE_LOWER_REACH * skirt;
+  }
 
   // The spiral lights illuminate nearby foliage too. This cheap analytic
   // proximity field lets every bough shade itself from the same helix that
@@ -636,22 +539,20 @@
     return best * clamp(lightR / 1.15, 0.35, 1.0);
   }
 
-  // Instead of drawing the tree out of thousands of green dots, build an
-  // opaque stylised pine: 24 overlapping, scalloped bough tiers with jagged
-  // tips and notched inner edges. Snow, needles, baubles and light halos all
-  // sit outside this solid silhouette, so it reads as a tree first and a
-  // particle effect second.
+  // A solid stylised pine: 30 overlapping, scalloped bough tiers with jagged
+  // tips and notched inner edges. It is the only part drawing green leaves.
+  // The lower tiers fan out further and carry extra lobes for a fuller skirt.
   function buildFoliage() {
     var rng = mulberry32(0x5eedf011);
     var vertices = [];
     var TIER_COUNT = 30;
-    var yStart = 0.68;
-    var yEnd = 9.48;
+    var yStart = FOLIAGE_Y_START;
+    var yEnd = FOLIAGE_Y_END;
     var spacing = (yEnd - yStart) / (TIER_COUNT - 1);
-    var deep = [7, 42, 19];
-    var mid = [20, 94, 36];
-    var light = [53, 145, 55];
-    var tip = [92, 186, 72];
+    var deep = [5, 34, 17];
+    var mid = [14, 77, 31];
+    var light = [39, 121, 47];
+    var tip = [66, 154, 59];
 
     function pushVertex(x, y, z, color, tint, warmBoost) {
       var r = Math.hypot(x, z) || 0.0001;
@@ -684,7 +585,8 @@
       var tt = i / (TIER_COUNT - 1);
       var bottomY = yStart + tt * (yEnd - yStart);
       var topY = Math.min(9.93, bottomY + spacing * 1.72 + 0.04);
-      var lobes = Math.max(9, Math.round(10 + 9 * (1 - tt)));
+      var lowerLeaves = Math.pow(Math.max(0, 1 - tt / 0.56), 1.25);
+      var lobes = Math.max(9, Math.round(10 + 9 * (1 - tt) + FOLIAGE_LOWER_LOBES * lowerLeaves));
       var offset = i * 2.03 + 0.3 * Math.sin(i * 1.7);
       var tierTint = 0.9 + 0.19 * rng();
       var bottom = [];
@@ -696,8 +598,8 @@
         var rise = isTip ? (rng() - 0.5) * 0.045 : spacing * (0.58 + 0.16 * rng());
         var by = bottomY + rise;
         var br = isTip
-          ? radiusAt(bottomY) * FOLIAGE_SCALE * (0.985 + 0.06 * rng())
-          : radiusAt(by) * FOLIAGE_SCALE * (0.76 + 0.035 * rng());
+          ? radiusAt(bottomY) * foliageScaleAt(bottomY) * (0.985 + 0.06 * rng())
+          : radiusAt(by) * foliageScaleAt(by) * (0.76 + 0.035 * rng());
         var bx = Math.cos(angle) * br;
         var bz = Math.sin(angle) * br;
         var tipMix = isTip
@@ -714,7 +616,7 @@
           0,
         ]);
 
-        var topR = radiusAt(topY) * FOLIAGE_SCALE * (0.6 + 0.06 * rng());
+        var topR = radiusAt(topY) * foliageScaleAt(topY) * (0.6 + 0.06 * rng());
         var topColor = mixColor(deep, mid, clamp(0.22 + 0.28 * rng() + 0.12 * (1 - tt), 0, 1));
         top.push([
           Math.cos(angle) * topR,
@@ -735,7 +637,7 @@
 
     // Small cap closes the tip under the snow and star.
     var capBaseY = 9.56;
-    var capR = Math.max(0.065, radiusAt(capBaseY) * FOLIAGE_SCALE * 0.42);
+    var capR = Math.max(0.065, radiusAt(capBaseY) * foliageScaleAt(capBaseY) * 0.42);
     var capSegments = 12;
     var apex = [0, TREE_TOP_Y - 0.02, 0, deep, 1.02, 0];
     for (var c = 0; c < capSegments; c++) {
@@ -749,12 +651,20 @@
       );
     }
 
+    var maxRadius = 0;
+    for (var vi = 0; vi < vertices.length; vi += 10) {
+      maxRadius = Math.max(maxRadius, Math.hypot(vertices[vi], vertices[vi + 2]));
+    }
+
     return {
       data: new Float32Array(vertices),
       vertexCount: vertices.length / 10,
       triangleCount: vertices.length / 30,
       tiers: TIER_COUNT,
       scale: FOLIAGE_SCALE,
+      bottomScale: foliageScaleAt(FOLIAGE_Y_START),
+      bottomLobes: Math.round(19 + FOLIAGE_LOWER_LOBES),
+      maxRadius: maxRadius,
     };
   }
 
@@ -1040,7 +950,7 @@
     this.program = null;
     this.foliageProgram = null;
     this.terrainProgram = null;
-    this.needleVao = null;
+    this.trunkVao = null;
     this.ornamentVao = null;
     this.glowVao = null;
     this.snowVao = null;
@@ -1111,12 +1021,12 @@
       this.program = createProgram(gl, VERTEX_SHADER, FRAGMENT_SHADER);
       this.foliageProgram = createProgram(gl, FOLIAGE_VERTEX_SHADER, FOLIAGE_FRAGMENT_SHADER);
       this.terrainProgram = createProgram(gl, TERRAIN_VERTEX_SHADER, TERRAIN_FRAGMENT_SHADER);
-      var needleBuffers = this._createPointVao(gl, this.geometry.needleData);
+      var trunkBuffers = this._createPointVao(gl, this.geometry.trunkData);
       var ornamentBuffers = this._createPointVao(gl, this.geometry.ornamentData);
       var glowBuffers = this._createPointVao(gl, this.geometry.glowData);
       var snowBuffers = this._createPointVao(gl, this.geometry.snowData);
-      this.needleVao = needleBuffers.vao;
-      this.needleVbo = needleBuffers.vbo;
+      this.trunkVao = trunkBuffers.vao;
+      this.trunkVbo = trunkBuffers.vbo;
       this.ornamentVao = ornamentBuffers.vao;
       this.ornamentVbo = ornamentBuffers.vbo;
       this.glowVao = glowBuffers.vao;
@@ -1320,13 +1230,13 @@
     gl.uniform1f(this.uniforms.sizeScale, this.dpr * (this.h * 0.5) / this.tanHalf);
     gl.uniform1f(this.uniforms.time, time);
     gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
-    // 3a. Only the outer needle fringe remains as particles; it softens the
-    //     solid mesh edge without rebuilding the whole canopy from dots.
+    // 3a. The brown trunk is the only kind-0 sprite left. The canopy itself
+    //     has no green needle particle pass.
     gl.depthMask(false);
-    gl.bindVertexArray(this.needleVao);
-    gl.drawArrays(gl.POINTS, 0, this.geometry.needleCount);
+    gl.bindVertexArray(this.trunkVao);
+    gl.drawArrays(gl.POINTS, 0, this.geometry.trunkCount);
 
-    // 4. Snow pillows sit on top of needles and write depth, so lights and
+    // 4. Snow pillows sit on top of foliage and write depth, so lights and
     //    baubles behind a snow clump are properly buried.
     gl.depthMask(true);
     gl.bindVertexArray(this.snowVao);
@@ -1457,12 +1367,14 @@
       renderer: this.renderer,
       reason: this.reason,
       pointCount:
-        this.geometry.needleCount +
+        this.geometry.trunkCount +
         this.geometry.ornamentCount +
         this.geometry.glowCount +
         this.geometry.snowCount,
       foliagePointCount:
-        this.geometry.needleCount + this.geometry.ornamentCount + this.geometry.glowCount,
+        this.geometry.ornamentCount + this.geometry.glowCount,
+      trunkPointCount: this.geometry.trunkCount,
+      needlePointCount: 0,
       snowPointCount: this.geometry.snowCount,
       counts: this.geometry.counts,
       terrain: {
@@ -1475,6 +1387,9 @@
         triangles: this.foliage.triangleCount,
         tiers: this.foliage.tiers,
         scale: this.foliage.scale,
+        bottomScale: this.foliage.bottomScale,
+        bottomLobes: this.foliage.bottomLobes,
+        maxRadius: this.foliage.maxRadius,
       },
       width: this.w,
       height: this.h,
