@@ -250,7 +250,7 @@ export class World {
     this.dim = 0;
     this.tempDisposables = [];
 
-    this.scene.fog = new THREE.FogExp2(0x17364a, 0.0095);
+    this.scene.fog = new THREE.FogExp2(0x17364a, 0.0105);
     this.scene.background = new THREE.Color(0x030811);
 
     this._buildEnvironment();
@@ -307,13 +307,17 @@ export class World {
           col += vec3(0.028, 0.055, 0.085) * exp(-abs(elev + 0.02) * 38.0) * (0.6 + 0.4 * sin(az * 2.0 + 0.8));
           // Faint two-lobed aurora curtain.
           float center = 0.16 + 0.035 * sin(az * 2.1 + uTime * 0.018) + 0.02 * sin(az * 5.0 - uTime * 0.027);
-          float band = exp(-pow((elev - center) / 0.05, 2.0));
+          float band = exp(-pow((elev - center) / 0.062, 2.0));
           float rays = 0.42 + 0.58 * (0.5 + 0.5 * sin(az * 23.0 + sin(az * 4.0 + uTime * 0.06) * 3.0));
           float fine = 0.55 + 0.45 * sin(az * 51.0 + sin(az * 8.0 + uTime * 0.04) * 2.0);
           float lobes = 0.35 + 0.65 * smoothstep(-0.2, 0.65, cos(az * 1.5 - 0.35));
           float aurora = band * rays * mix(0.45, 1.0, fine) * lobes * (0.45 + 0.55 * fbm(vec2(az * 4.0, elev * 18.0 + uTime * 0.025)));
           vec3 auroraCol = mix(vec3(0.05, 0.37, 0.45), vec3(0.16, 0.32, 0.58), smoothstep(0.09, 0.3, elev));
-          col += auroraCol * aurora * 0.2;
+          col += auroraCol * aurora * 0.5;
+          float center2 = 0.295 + 0.05 * sin(az * 1.7 - uTime * 0.016 + 1.2);
+          float band2 = exp(-pow((elev - center2) / 0.078, 2.0));
+          float aurora2 = band2 * (0.35 + 0.65 * (0.5 + 0.5 * sin(az * 13.0 + sin(az * 3.0 + uTime * 0.045) * 2.4))) * mix(0.5, 1.0, fine) * lobes * (0.4 + 0.6 * fbm(vec2(az * 3.2 + 5.0, elev * 16.0 - uTime * 0.02)));
+          col += mix(vec3(0.03, 0.33, 0.48), vec3(0.12, 0.26, 0.62), smoothstep(0.12, 0.38, elev)) * aurora2 * 0.25;
           // A barely-there galaxy band and dust.
           float bandDir = exp(-pow((d.y * 0.78 + d.x * 0.28 - 0.16) / 0.16, 2.0));
           float dust = fbm(d.xz * 8.0 + d.y * 5.0 + 20.0);
@@ -405,10 +409,11 @@ export class World {
     moonCanvas.width = moonCanvas.height = 128;
     const mctx = moonCanvas.getContext("2d");
     const grad = mctx.createRadialGradient(48, 42, 3, 64, 64, 63);
-    grad.addColorStop(0, "#fff7e6");
-    grad.addColorStop(0.6, "#d9dfe2");
-    grad.addColorStop(0.9, "#a8b8c7");
-    grad.addColorStop(1, "#9eb1c3");
+    grad.addColorStop(0, "rgba(255,247,230,1)");
+    grad.addColorStop(0.55, "rgba(225,229,228,0.95)");
+    grad.addColorStop(0.82, "rgba(177,193,208,0.66)");
+    grad.addColorStop(0.94, "rgba(157,175,197,0.22)");
+    grad.addColorStop(1, "rgba(157,175,197,0)");
     mctx.fillStyle = grad;
     mctx.beginPath();
     mctx.arc(64, 64, 63, 0, TAU);
@@ -427,7 +432,7 @@ export class World {
     this.tempDisposables.push(moonTex);
     const moon = new THREE.Mesh(
       new THREE.CircleGeometry(4.5, 48),
-      new THREE.MeshBasicMaterial({ map: moonTex, fog: false, transparent: true, opacity: 0.94, depthWrite: false, toneMapped: false }),
+      new THREE.MeshBasicMaterial({ map: moonTex, fog: false, transparent: true, opacity: 0.82, depthWrite: false, toneMapped: false }),
     );
     moon.lookAt(0, 0, 0);
     moon.renderOrder = -8;
@@ -436,15 +441,34 @@ export class World {
       map: makeGlowTexture(128),
       color: 0xa7c2e7,
       transparent: true,
-      opacity: 0.2,
+      opacity: 0.28,
       blending: THREE.AdditiveBlending,
       depthWrite: false,
       fog: false,
       toneMapped: false,
     });
     this.moonHalo = new THREE.Sprite(haloMat);
-    this.moonHalo.scale.set(31, 31, 1);
+    this.moonHalo.scale.set(42, 42, 1);
     this.moonGroup.add(this.moonHalo);
+    const veilTex = makeGlowTexture(128);
+    this.tempDisposables.push(veilTex);
+    for (const [x, y, sx, sy, op] of [[2.2, -1.7, 23, 7.5, 0.26], [-3.4, 2.0, 17, 6, 0.18]]) {
+      const veil = new THREE.Sprite(
+        new THREE.SpriteMaterial({
+          map: veilTex,
+          color: 0xa9bfd2,
+          transparent: true,
+          opacity: op,
+          blending: THREE.NormalBlending,
+          depthWrite: false,
+          fog: false,
+          toneMapped: false,
+        }),
+      );
+      veil.position.set(x, y, 0.15);
+      veil.scale.set(sx, sy, 1);
+      this.moonGroup.add(veil);
+    }
     this.moonGroup.lookAt(0, 0, 0);
     this.moonGroup.children[0].lookAt(0, 0, 0);
   }
@@ -551,15 +575,15 @@ export class World {
     // Low ground mist: a few large, almost-invisible bands at the forest's
     // feet give the middle distance an airy separation from the clear snow.
     this.mistSprites = [];
-    for (let i = 0; i < 12; i++) {
-      const angle = (i / 12) * TAU + 0.24;
-      const radius = 44 + (i % 4) * 8 + Math.sin(i * 3.7) * 4;
+    for (let i = 0; i < 18; i++) {
+      const angle = (i / 18) * TAU + 0.24;
+      const radius = 40 + (i % 4) * 9 + Math.sin(i * 3.7) * 4;
       const mist = new THREE.Sprite(
         new THREE.SpriteMaterial({
           map: glow,
           color: 0xcadfea,
           transparent: true,
-          opacity: 0.07 + (i % 3) * 0.018,
+          opacity: 0.085 + (i % 3) * 0.022,
           blending: THREE.NormalBlending,
           depthWrite: false,
           depthTest: true,
@@ -568,7 +592,7 @@ export class World {
         }),
       );
       mist.position.set(Math.cos(angle) * radius, 3.0 + ((i * 53) % 17) * 0.06, Math.sin(angle) * radius);
-      mist.scale.set(34 + (i % 4) * 7, 9 + (i % 3) * 2, 1);
+      mist.scale.set(40 + (i % 4) * 8, 10 + (i % 3) * 2.5, 1);
       mist.renderOrder = 0;
       this.mistSprites.push(mist);
       this.root.add(mist);
@@ -593,11 +617,11 @@ export class World {
     const count = 128;
     for (let i = 0; i < count; i++) {
       const a = (i / count) * TAU + (rng() - 0.5) * 0.3;
-      const r = 36 + Math.pow(rng(), 0.78) * 58;
+      const r = 48 + Math.pow(rng(), 0.78) * 62;
       const x = Math.cos(a) * r;
       const z = Math.sin(a) * r;
-      const scale = (0.66 + rng() * 0.44) * (1 + r / 280);
-      const height = 5.4 + rng() * 4.4 + r * 0.022;
+      const scale = (0.64 + rng() * 0.4) * (1 + r / 320);
+      const height = 4.4 + rng() * 3.4 + r * 0.012;
       const holder = new THREE.Object3D();
       holder.position.set(x, snowHeight(x, z) - 0.06, z);
       holder.rotation.y = rng() * TAU;
@@ -605,7 +629,7 @@ export class World {
       holder.updateMatrix();
       const bucket = rng() < 0.26 ? 2 : Math.floor(rng() * 2);
       // Aerial perspective: farther pines fade toward the moonlit haze colour.
-      const haze = smoothstep(36, 94, r);
+      const haze = smoothstep(46, 110, r);
       const tint = new THREE.Color(0xffffff).lerp(new THREE.Color(0xaec8da), 0.1 + haze * 0.85);
       buckets[bucket].push({ matrix: holder.matrix.clone(), color: tint });
     }

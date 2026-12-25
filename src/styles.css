@@ -349,7 +349,7 @@ button:focus-visible,
 .scene-kicker {
   margin: 0 0 14px;
   color: rgba(232, 203, 157, 0.78);
-  font: 500 15px/1.5 var(--font-serif-en);
+  font: 500 19px/1.5 var(--font-serif-en);
   letter-spacing: 0.28em;
   white-space: nowrap;
 }
@@ -375,31 +375,6 @@ button:focus-visible,
   color: rgba(226, 197, 150, 0.55);
   font: 500 9px/1.5 var(--font-serif-en);
   letter-spacing: 0.32em;
-}
-
-.scene-footnote {
-  position: absolute;
-  bottom: calc(24px + env(safe-area-inset-bottom));
-  left: clamp(24px, 5.2vw, 80px);
-  z-index: 5;
-  margin: 0;
-  color: rgba(237, 223, 199, 0.5);
-  font: 400 11px/1.45 var(--font-serif-cn);
-  letter-spacing: 0.16em;
-  pointer-events: none;
-}
-
-.side-note {
-  position: absolute;
-  right: clamp(20px, 4vw, 58px);
-  bottom: calc(26px + env(safe-area-inset-bottom));
-  z-index: 5;
-  margin: 0;
-  color: rgba(224, 199, 159, 0.45);
-  font: 400 10px/1.4 var(--font-serif-cn);
-  letter-spacing: 0.22em;
-  writing-mode: vertical-rl;
-  pointer-events: none;
 }
 
 .webgl-fallback {
@@ -1153,11 +1128,9 @@ button:focus-visible,
   .brand-title { font-size: 17px; letter-spacing: 0.15em; }
   .brand-kicker { font-size: 8px; letter-spacing: 0.23em; }
   .scene-greeting { top: calc(79px + env(safe-area-inset-top)); left: 21px; max-width: 250px; transform: none; }
-  .scene-kicker { margin-bottom: 8px; font-size: 11px; }
+  .scene-kicker { margin-bottom: 8px; font-size: 13px; }
   .scene-wish { font-size: clamp(20px, 5.4vw, 28px); line-height: 1.35; letter-spacing: 0.1em; }
   .scene-sub { display: none; }
-  .scene-footnote { left: 50%; bottom: calc(13px + env(safe-area-inset-bottom)); width: 100%; padding: 0 16px; font-size: 9px; letter-spacing: 0.13em; text-align: center; transform: translateX(-50%); }
-  .side-note { display: none; }
   .gift-note { bottom: calc(46px + env(safe-area-inset-bottom)); left: 12px; right: 12px; width: auto; min-width: 0; padding: 14px 12px 13px 15px; grid-template-columns: 29px minmax(0, 1fr) 22px; gap: 10px; border-radius: 3px 16px 16px 16px; }
   .gift-note-mark { width: 28px; height: 28px; }
   .gift-note-mark svg { width: 15px; height: 15px; }
@@ -1183,7 +1156,6 @@ button:focus-visible,
   .control-btn { width: 34px; min-height: 33px; }
   .control-btn span { display: none; }
   .scene-greeting { display: none; }
-  .scene-footnote { display: none; }
   .gift-note { bottom: calc(33px + env(safe-area-inset-bottom)); left: 16px; right: auto; width: min(330px, 42vw); min-width: 0; }
   .intro-skip { bottom: calc(14px + env(safe-area-inset-bottom)); padding: 8px 15px; font-size: 10px; }
   .settings-panel { top: calc(46px + env(safe-area-inset-top)); transform: scale(0.92); transform-origin: top right; }

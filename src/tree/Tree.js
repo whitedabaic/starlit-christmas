@@ -737,13 +737,13 @@ export class Tree {
 
     // Crystal drops: elongated octahedra with gold caps, placed like winter jewels.
     const crystalGroup = [];
-    for (let i = 0; i < 12; i++) {
-      const y = 1.55 + (i / 12) * 5.85 + (rng() - 0.5) * 0.24;
+    for (let i = 0; i < 18; i++) {
+      const y = 1.45 + (i / 18) * 6.0 + (rng() - 0.5) * 0.24;
       const theta = i * 2.39996323 + 2.7;
       const radius = crownRadius(y) * (0.88 + rng() * 0.08) + 0.045;
       crystalGroup.push({
         pos: new THREE.Vector3(Math.sin(theta) * radius, y, Math.cos(theta) * radius),
-        size: 0.105 + rng() * 0.04,
+        size: 0.131 + rng() * 0.05,
         rot: rng() * TAU,
         tilt: (rng() - 0.5) * 0.35,
       });
@@ -802,11 +802,11 @@ export class Tree {
     const bellMat = physical({ color: 0xf3c779, metalness: 0.72, roughness: 0.32, envMapIntensity: 0.7, emissive: 0xffb44d, emissiveIntensity: 0.4, side: THREE.DoubleSide });
     bellMat.name = "bell";
     const bellItems = [];
-    for (let i = 0; i < 18; i++) {
-      const y = 1.5 + (i / 18) * 5.9 + (rng() - 0.5) * 0.2;
+    for (let i = 0; i < 28; i++) {
+      const y = 1.4 + (i / 28) * 6.0 + (rng() - 0.5) * 0.2;
       const theta = i * 2.39996323 + 4.2;
       const r = crownRadius(y) * (0.86 + rng() * 0.07) + 0.06;
-      bellItems.push({ pos: new THREE.Vector3(Math.sin(theta) * r, y, Math.cos(theta) * r), s: 0.18 + rng() * 0.06, rot: rng() * 0.5 - 0.25 });
+      bellItems.push({ pos: new THREE.Vector3(Math.sin(theta) * r, y, Math.cos(theta) * r), s: 0.225 + rng() * 0.075, rot: rng() * 0.5 - 0.25 });
     }
     this.bellMesh = new THREE.InstancedMesh(bellGeo, bellMat, bellItems.length);
     this.bellMesh.name = "brass-bells";
@@ -841,13 +841,13 @@ export class Tree {
       "snowflake",
     );
     const snowflakeItems = [];
-    for (let i = 0; i < 20; i++) {
-      const y = 1.35 + (i / 20) * 6.25 + (rng() - 0.5) * 0.18;
+    for (let i = 0; i < 30; i++) {
+      const y = 1.28 + (i / 30) * 6.35 + (rng() - 0.5) * 0.18;
       const theta = i * 2.39996323 + 5.6;
       const r = crownRadius(y) * (0.92 + rng() * 0.05) + 0.05;
       snowflakeItems.push({
         pos: new THREE.Vector3(Math.sin(theta) * r, y, Math.cos(theta) * r),
-        s: 1.0 + rng() * 0.45,
+        s: 1.25 + rng() * 0.5625,
         ry: rng() * TAU,
         tilt: (rng() - 0.5) * 0.5,
       });
@@ -882,13 +882,13 @@ export class Tree {
     });
     starOrnamentMat.name = "hanging-star";
     const starItems = [];
-    for (let i = 0; i < 14; i++) {
-      const y = 1.35 + (i / 14) * 6.15 + (rng() - 0.5) * 0.2;
+    for (let i = 0; i < 24; i++) {
+      const y = 1.25 + (i / 24) * 6.3 + (rng() - 0.5) * 0.2;
       const theta = i * 2.39996323 + 3.1;
       const r = crownRadius(y) * (0.91 + rng() * 0.06) + 0.06;
       starItems.push({
         pos: new THREE.Vector3(Math.sin(theta) * r, y, Math.cos(theta) * r),
-        s: 0.85 + rng() * 0.4,
+        s: 1.0625 + rng() * 0.5,
         ry: rng() * TAU,
         tilt: (rng() - 0.5) * 0.35,
       });
@@ -946,13 +946,13 @@ export class Tree {
       ),
     ];
     const bowItems = [];
-    for (let i = 0; i < 8; i++) {
-      const y = 1.5 + (i / 8) * 6.3 + (rng() - 0.5) * 0.2;
+    for (let i = 0; i < 12; i++) {
+      const y = 1.45 + (i / 12) * 6.25 + (rng() - 0.5) * 0.2;
       const theta = i * 2.39996323 + 1.1;
       const r = crownRadius(y) * (0.9 + rng() * 0.07) + 0.05;
       bowItems.push({
         pos: new THREE.Vector3(Math.sin(theta) * r, y, Math.cos(theta) * r),
-        s: 0.42 + rng() * 0.16,
+        s: 0.525 + rng() * 0.2,
         rot: rng() * TAU,
         kind: i % 2,
       });

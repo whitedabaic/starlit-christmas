@@ -121,10 +121,11 @@ async function desktopFlow() {
       assert.equal(s.tree.snowGeometry, false);
       assert.equal(s.tree.ornaments, 60);
       assert.ok(s.tree.ornamentInstances >= 50);
-      assert.ok(s.tree.crystals >= 10);
-      assert.equal(s.tree.bells, 18);
-      assert.equal(s.tree.snowflakes, 20);
-      assert.equal(s.tree.smallStars, 14);
+      assert.equal(s.tree.crystals, 18);
+      assert.equal(s.tree.bells, 28);
+      assert.equal(s.tree.snowflakes, 30);
+      assert.equal(s.tree.smallStars, 24);
+      assert.equal(s.tree.bows, 12);
       assert.equal(s.tree.bulbs, 576);
       assert.equal(s.tree.garlandStrands, 4);
       assert.ok(s.tree.garlandMotes > 500, "gold motes follow every garland");

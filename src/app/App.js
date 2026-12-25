@@ -90,10 +90,8 @@ export class App {
       brand: document.querySelector(".site-header .brand"),
       header: document.querySelector(".site-header"),
       sceneGreeting: document.querySelector(".scene-greeting"),
-      sceneFootnote: document.querySelector(".scene-footnote"),
-      sideNote: document.querySelector(".side-note"),
     };
-    this.sceneUiElements = [this.dom.header, this.dom.sceneGreeting, this.dom.sceneFootnote, this.dom.sideNote];
+    this.sceneUiElements = [this.dom.header, this.dom.sceneGreeting];
     this.qualityButtons = Array.from(document.querySelectorAll("[data-quality]"));
     this.motionButtons = Array.from(document.querySelectorAll("[data-motion]"));
 

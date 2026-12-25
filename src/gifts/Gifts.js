@@ -310,8 +310,8 @@ export class Gifts {
         const bowGroup = new THREE.Group();
         // Centre the bow on the lid and lift its base above the lid rim so
         // the tails rest on the paper instead of cutting through the box.
-        bowGroup.position.set(0, 0.065 + 0.255 * bowScale, d * 0.48);
-        bowGroup.rotation.x = -0.32;
+        bowGroup.position.set(0, 0.146, d * 0.47);
+        bowGroup.rotation.x = -1.25;
         const bow = new THREE.Mesh(makeBowGeometry(bowScale), ribbonMat);
         bow.castShadow = true;
         bowGroup.add(bow);
