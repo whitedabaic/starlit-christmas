@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { clamp, lerp, smoothstep, TAU, mulberry32 } from "../core/utils.js";
 import { makeGlowTexture } from "../render/textures.js";
@@ -122,6 +123,13 @@ function makeHangingStarGeometry(outer = 0.115, inner = 0.047) {
   });
   geo.center();
   return geo;
+}
+
+function makeMiniGiftGeometry() {
+  const body = new RoundedBoxGeometry(0.105, 0.09, 0.105, 2, 0.012);
+  const bandA = new THREE.BoxGeometry(0.022, 0.096, 0.112).toNonIndexed();
+  const bandB = new THREE.BoxGeometry(0.112, 0.096, 0.022).toNonIndexed();
+  return mergeGeometries([body, bandA, bandB], false);
 }
 
 function makeMiniBowGeometry() {
@@ -609,17 +617,73 @@ export class Tree {
 
     // --- Extra magic sample positions ------------------------------------
     this.magicExtras.push({ x: 0, y: STAR_Y, z: 0, weight: 0.012 });
+    this._initSway();
+  }
+
+  _initSway() {
+    this.swayGroups = [];
+    const add = (mesh, amp, rot, phase) => {
+      if (!mesh) return;
+      this.swayGroups.push({ mesh, base: mesh.instanceMatrix.array.slice(), amp, rot, phase });
+    };
+    for (const key of ["metal", "lacquer", "frost", "pearl", "glassTrans", "glassCheap"]) {
+      add(this.ornamentMeshes[key], 0.018, 0.035, 0.7 + this.swayGroups.length * 0.31);
+    }
+    add(this.crystalMeshes[0], 0.028, 0.055, 2.1);
+    add(this.crystalMeshes[1], 0.028, 0.055, 2.1);
+    add(this.bellMesh, 0.026, 0.05, 3.3);
+    add(this.snowflakeMesh, 0.04, 0.06, 4.7);
+    add(this.smallStarMesh, 0.032, 0.055, 5.5);
+    add(this.miniGiftMesh, 0.026, 0.045, 6.4);
+    add(this.miniLanternMeshes[0], 0.03, 0.05, 7.1);
+    add(this.miniLanternMeshes[1], 0.03, 0.05, 7.1);
+    for (const bow of this.bowMeshes) add(bow, 0.03, 0.05, 8.2);
+  }
+
+  _updateSway(time) {
+    if (!this.solidRoot.visible) return;
+    for (const set of this.swayGroups) {
+      const mesh = set.mesh;
+      if (!mesh.visible) continue;
+      const n = mesh.count;
+      const arr = mesh.instanceMatrix.array;
+      const base = set.base;
+      for (let i = 0; i < n; i++) {
+        const o = i * 16;
+        for (let k = 0; k < 16; k++) arr[o + k] = base[o + k];
+        const p = set.phase + i * 1.6180339;
+        const angle = Math.sin(time * 0.85 + p) * set.rot + Math.sin(time * 0.37 + p * 1.7) * set.rot * 0.35;
+        const c = Math.cos(angle);
+        const s = Math.sin(angle);
+        const c0x = base[o], c0y = base[o + 1], c0z = base[o + 2];
+        const c1x = base[o + 4], c1y = base[o + 5], c1z = base[o + 6];
+        arr[o] = c0x * c + c1x * s;
+        arr[o + 1] = c0y * c + c1y * s;
+        arr[o + 2] = c0z * c + c1z * s;
+        arr[o + 4] = -c0x * s + c1x * c;
+        arr[o + 5] = -c0y * s + c1y * c;
+        arr[o + 6] = -c0z * s + c1z * c;
+        arr[o + 12] = base[o + 12] + Math.sin(time * 0.7 + p * 1.23) * set.amp;
+        arr[o + 14] = base[o + 14] + Math.cos(time * 0.52 + p) * set.amp * 0.55;
+      }
+      mesh.instanceMatrix.needsUpdate = true;
+    }
   }
 
   _buildOrnaments(rng) {
+    const gold = 0xffd477;
+    const pine = 0x124b35;
+    const snowWhite = 0xf5f3ea;
+    const christmasRed = 0x922b40;
+    const midnightBlue = 0x071c30;
     const finishes = {
-      metal: { mat: "metal", colors: [0xecc36f, 0xdfaf66, 0xd89255, 0xf6dfa8], count: 0 },
-      lacquer: { mat: "lacquer", colors: [0x1c5a43, 0x276f52, 0x7c2430, 0x912c3a], count: 0 },
-      frost: { mat: "frost", colors: [0xd6e2ea, 0xe6d9dc, 0xb8cbd8], count: 0 },
-      pearl: { mat: "pearl", colors: [0xf7ead3, 0xf0dcc8, 0xfaf1e2], count: 0 },
-      glass: { mat: "glass", colors: [0xd6e8ea, 0xf0dcc9, 0xc2d9e8], count: 0 },
+      metal: { mat: "metal", colors: [gold, 0xf2bd5c, 0xe1a14a, 0xffe6a6], count: 0 },
+      lacquer: { mat: "lacquer", colors: [pine, 0x1d6047, christmasRed, 0xa83b50], count: 0 },
+      frost: { mat: "frost", colors: [snowWhite, 0xe6e8e3, 0xcbd9e0], count: 0 },
+      pearl: { mat: "pearl", colors: [snowWhite, 0xfff3db, 0xf0dfc5], count: 0 },
+      glass: { mat: "glass", colors: [0xdbe9ee, gold, snowWhite], count: 0 },
     };
-    const finishNames = ["metal", "metal", "pearl", "lacquer", "frost", "glass", "metal", "pearl", "lacquer"];
+    const finishNames = ["metal", "metal", "metal", "pearl", "lacquer", "metal", "frost", "metal", "lacquer", "metal", "glass"];
     const groups = { metal: [], lacquer: [], frost: [], pearl: [], glass: [] };
     for (let i = 0; i < 60; i++) {
       const y = 1.13 + (i / 60) * 6.6 + (rng() - 0.5) * 0.16;
@@ -750,7 +814,7 @@ export class Tree {
     }
     const crystalGeo = new THREE.OctahedronGeometry(1, 0);
     const crystalTransMat = physical({
-      color: 0xeaf6f9,
+      color: 0xf5f3ea,
       metalness: 0,
       roughness: 0.03,
       transmission: 0.97,
@@ -762,7 +826,7 @@ export class Tree {
     });
     crystalTransMat.name = "crystal-physical";
     const crystalCheapMat = physical({
-      color: 0xeaf6f9,
+      color: 0xf5f3ea,
       metalness: 0.2,
       roughness: 0.08,
       clearcoat: 1,
@@ -799,7 +863,7 @@ export class Tree {
       [0.4, -0.32], [0.15, -0.24], [0.07, -0.1],
     ].map(([x, y]) => new THREE.Vector2(x, y));
     const bellGeo = new THREE.LatheGeometry(bellPts, 14);
-    const bellMat = physical({ color: 0xf3c779, metalness: 0.72, roughness: 0.32, envMapIntensity: 0.7, emissive: 0xffb44d, emissiveIntensity: 0.4, side: THREE.DoubleSide });
+    const bellMat = physical({ color: 0xffd477, metalness: 0.72, roughness: 0.32, envMapIntensity: 0.7, emissive: 0xffb44d, emissiveIntensity: 0.4, side: THREE.DoubleSide });
     bellMat.name = "bell";
     const bellItems = [];
     for (let i = 0; i < 28; i++) {
@@ -827,7 +891,7 @@ export class Tree {
     // Frosted six-point snowflakes hang between the larger baubles.
     const snowflakeMat = patchTreeMaterial(
       new THREE.MeshPhysicalMaterial({
-        color: 0xeaf3f6,
+        color: 0xf5f3ea,
         metalness: 0.05,
         roughness: 0.3,
         clearcoat: 0.7,
@@ -872,7 +936,7 @@ export class Tree {
     // Small five-point gold stars add warm glints without touching the
     // deliberately unchanged count of 60 larger baubles.
     const starOrnamentMat = physical({
-      color: 0xf5c574,
+      color: 0xffd477,
       metalness: 0.55,
       roughness: 0.36,
       envMapIntensity: 0.55,
@@ -978,6 +1042,112 @@ export class Tree {
     this.bowCount = bowItems.length;
     this.magicExtras.push(...bowItems.map((g) => ({ x: g.pos.x, y: g.pos.y, z: g.pos.z, weight: 0.016 })));
 
+    // Two new kinds of gold-led ornaments: little wrapped presents and
+    // miniature paper lanterns. Their size sits between the small stars and
+    // the main 60 baubles so the crown reads richer without more spheres.
+    const miniGiftMat = physical(
+      {
+        color: 0xffffff,
+        roughness: 0.42,
+        metalness: 0.16,
+        clearcoat: 0.25,
+        clearcoatRoughness: 0.25,
+        envMapIntensity: 0.5,
+        emissive: gold,
+        emissiveIntensity: 0.16,
+      },
+      { instanceGlow: 0.38 },
+    );
+    miniGiftMat.name = "mini-gift";
+    const miniGiftColors = [gold, gold, gold, gold, gold, christmasRed, pine, snowWhite, midnightBlue];
+    const miniGiftItems = [];
+    for (let i = 0; i < 16; i++) {
+      const y = 1.3 + (i / 16) * 6.2 + (rng() - 0.5) * 0.2;
+      const theta = i * 2.39996323 + 0.36;
+      const r = crownRadius(y) * (0.9 + rng() * 0.05) + 0.07;
+      miniGiftItems.push({
+        pos: new THREE.Vector3(Math.sin(theta) * r, y, Math.cos(theta) * r),
+        s: 0.8 + rng() * 0.32,
+        rot: rng() * TAU,
+        tilt: (rng() - 0.5) * 0.35,
+        color: miniGiftColors[i % miniGiftColors.length],
+      });
+    }
+    this.miniGiftMesh = new THREE.InstancedMesh(makeMiniGiftGeometry(), miniGiftMat, miniGiftItems.length);
+    this.miniGiftMesh.name = "mini-wrapped-gifts";
+    miniGiftItems.forEach((it, i) => {
+      const d = new THREE.Object3D();
+      d.position.copy(it.pos);
+      d.rotation.set(it.tilt, it.rot, 0.08 * Math.sin(i));
+      d.scale.setScalar(it.s);
+      d.updateMatrix();
+      this.miniGiftMesh.setMatrixAt(i, d.matrix);
+      this.miniGiftMesh.setColorAt(i, new THREE.Color(it.color));
+    });
+    this.miniGiftMesh.instanceMatrix.needsUpdate = true;
+    if (this.miniGiftMesh.instanceColor) this.miniGiftMesh.instanceColor.needsUpdate = true;
+    this.miniGiftMesh.castShadow = false;
+    this.miniGiftMesh.frustumCulled = false;
+    this.solidRoot.add(this.miniGiftMesh);
+    this.miniGiftCount = miniGiftItems.length;
+    this.magicExtras.push(...miniGiftItems.map((g) => ({ x: g.pos.x, y: g.pos.y, z: g.pos.z, weight: 0.014 })));
+
+    const lanternBodyMat = physical({
+      color: gold,
+      roughness: 0.4,
+      metalness: 0.24,
+      envMapIntensity: 0.5,
+      emissive: 0xffb347,
+      emissiveIntensity: 0.7,
+    });
+    const lanternCapMat = physical({
+      color: christmasRed,
+      roughness: 0.58,
+      metalness: 0.1,
+      envMapIntensity: 0.35,
+      emissive: christmasRed,
+      emissiveIntensity: 0.26,
+    });
+    const lanternBodyGeo = new THREE.CapsuleGeometry(0.05, 0.07, 4, 8);
+    const lanternCapGeos = [];
+    for (const y of [0.083, -0.083]) {
+      const cap = new THREE.CylinderGeometry(0.052, 0.052, 0.018, 10);
+      cap.translate(0, y, 0);
+      lanternCapGeos.push(cap);
+    }
+    const lanternCapGeo = mergeGeometries(lanternCapGeos, false);
+    const miniLanternItems = [];
+    for (let i = 0; i < 12; i++) {
+      const y = 1.35 + (i / 12) * 6.05 + (rng() - 0.5) * 0.2;
+      const theta = i * 2.39996323 + 5.95;
+      const r = crownRadius(y) * (0.89 + rng() * 0.06) + 0.07;
+      miniLanternItems.push({
+        pos: new THREE.Vector3(Math.sin(theta) * r, y, Math.cos(theta) * r),
+        s: 0.82 + rng() * 0.34,
+        rot: rng() * TAU,
+        tilt: (rng() - 0.5) * 0.35,
+      });
+    }
+    this.miniLanternMeshes = [lanternBodyGeo, lanternCapGeo].map((geo, kind) => {
+      const mesh = new THREE.InstancedMesh(geo, kind === 0 ? lanternBodyMat : lanternCapMat, miniLanternItems.length);
+      mesh.name = kind === 0 ? "mini-lantern-bodies" : "mini-lantern-caps";
+      miniLanternItems.forEach((it, i) => {
+        const d = new THREE.Object3D();
+        d.position.copy(it.pos);
+        d.rotation.set(it.tilt, it.rot, 0.06 * Math.sin(i));
+        d.scale.setScalar(it.s);
+        d.updateMatrix();
+        mesh.setMatrixAt(i, d.matrix);
+      });
+      mesh.instanceMatrix.needsUpdate = true;
+      mesh.castShadow = false;
+      mesh.frustumCulled = false;
+      this.solidRoot.add(mesh);
+      return mesh;
+    });
+    this.miniLanternCount = miniLanternItems.length;
+    this.magicExtras.push(...miniLanternItems.map((g) => ({ x: g.pos.x, y: g.pos.y, z: g.pos.z, weight: 0.016 })));
+
     this.ornamentPick = [...this.ornamentPositions, ...this.crystalPositions].map((p) => ({ ...p, y: p.y + 0.0 }));
   }
 
@@ -1055,9 +1225,10 @@ export class Tree {
         void main(){
           vec4 world = modelMatrix * instanceMatrix * vec4(position, 1.0);
           float wave = smoothstep(aHeight - 0.055, aHeight + 0.025, uReveal);
-          float breath = 0.76 + 0.24 * sin(uTime * (1.25 + aSpeed * 1.8) + aPhase * 31.0);
+          float pulse = 0.76 + 0.24 * sin(uTime * 1.25);
+          float breath = 0.93 + 0.07 * sin(uTime * (1.25 + aSpeed * 1.8) + aPhase * 31.0);
           float subtle = 0.93 + 0.07 * sin(uTime * 5.0 + aPhase * 91.0);
-          vTint = aTint * (0.24 + 1.34 * wave * breath * uPower * subtle);
+          vTint = aTint * (0.24 + 1.34 * wave * breath * pulse * uPower * subtle);
           gl_Position = projectionMatrix * viewMatrix * world;
         }
       `,
@@ -1112,10 +1283,11 @@ export class Tree {
           vec4 mv = modelViewMatrix * vec4(position, 1.0);
           gl_Position = projectionMatrix * mv;
           float wave = smoothstep(aHeight - 0.055, aHeight + 0.025, uReveal);
-          float breath = 0.72 + 0.28 * sin(uTime * (1.25 + aSpeed * 1.8) + aPhase * 31.0);
+          float pulse = 0.78 + 0.22 * sin(uTime * 1.25);
+          float breath = 0.88 + 0.12 * sin(uTime * (1.25 + aSpeed * 1.8) + aPhase * 31.0);
           float on = wave * uPower;
-          vTint = aTint * (0.42 + 0.5 * breath * on);
-          vAlpha = on * (0.14 + 0.18 * breath);
+          vTint = aTint * (0.42 + 0.5 * breath * pulse * on);
+          vAlpha = on * (0.14 + 0.18 * breath * pulse);
           vGlint = step(0.84, fract(aPhase * 13.7));
           gl_PointSize = clamp((0.38 + aPhase * 0.22) * uDpr * 195.0 / max(1.0, -mv.z), 1.0, 34.0);
         }
@@ -1421,6 +1593,8 @@ export class Tree {
     this.bellMesh.count = Math.max(1, Math.floor(this.bellMesh.instanceMatrix.count * cfg.bells));
     this.snowflakeMesh.count = Math.max(2, Math.floor(this.snowflakeCount * Math.min(1, ornFactor + 0.08)));
     this.smallStarMesh.count = Math.max(3, Math.floor(this.smallStarCount * Math.min(1, ornFactor + 0.05)));
+    this.miniGiftMesh.count = Math.max(4, Math.floor(this.miniGiftCount * Math.min(1, ornFactor + 0.05)));
+    this.miniLanternMeshes.forEach((m) => (m.count = Math.max(3, Math.floor(this.miniLanternCount * Math.min(1, ornFactor + 0.05)))));
     this.bowMeshes.forEach((m) => (m.count = Math.max(1, Math.floor(m.instanceMatrix.count * Math.min(1, ornFactor + 0.06)))));
     const capFactor = Math.max(ornFactor, 0.5);
     this.capMesh.count = Math.max(1, Math.floor(this.capCount * Math.min(1, capFactor)));
@@ -1532,6 +1706,7 @@ export class Tree {
     this.uniforms.uTime.value = time;
     this.starHalo.material.opacity = 0.34 + Math.sin(time * 1.25) * 0.03;
     this.starDustMat.uniforms.uTime.value = time;
+    this._updateSway(time);
   }
 
   /** Sample real surface positions from the fully detailed tree for the magic cloud. */
@@ -1594,6 +1769,9 @@ export class Tree {
       bells: this.bellMesh.count,
       snowflakes: this.snowflakeMesh.count,
       smallStars: this.smallStarMesh.count,
+      miniGifts: this.miniGiftMesh.count,
+      miniLanterns: this.miniLanternMeshes[0].count,
+      ornamentTypes: ["baubles", "bells", "snowflakes", "hanging stars", "crystals", "bows", "mini gifts", "mini lanterns"],
       bows: this.bowMeshes.reduce((sum, m) => sum + m.count, 0),
       bulbs: this.bulbCount,
       garlandStrands: this.garlandRanges?.length || 0,
@@ -1601,6 +1779,8 @@ export class Tree {
       garlandMotes: this.garlandMotes.geometry.drawRange.count,
       garlands: 3,
       bulbBreathing: true,
+      sway: true,
+      swayGroups: this.swayGroups.length,
       pointLights: 1,
       star: {
         position: [0, TREE_BASE + STAR_Y, 0],

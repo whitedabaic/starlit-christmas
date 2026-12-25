@@ -126,6 +126,20 @@ async function desktopFlow() {
       assert.equal(s.tree.snowflakes, 30);
       assert.equal(s.tree.smallStars, 24);
       assert.equal(s.tree.bows, 12);
+      assert.equal(s.tree.miniGifts, 16);
+      assert.equal(s.tree.miniLanterns, 12);
+      assert.equal(s.tree.ornamentTypes.length, 8);
+      assert.equal(s.world.skyLanterns, 96);
+      assert.equal(s.world.moonbeam, true);
+      assert.equal(s.tree.sway, true);
+      const swayDelta = await page.evaluate(async () => {
+        const t = window.__starlitApp.tree;
+        const g = t.swayGroups.find((x) => x.mesh === t.bellMesh);
+        const before = g.mesh.instanceMatrix.array[12];
+        await new Promise((r) => setTimeout(r, 500));
+        return Math.abs(g.mesh.instanceMatrix.array[12] - before);
+      });
+      assert.ok(swayDelta > 0.0002, `ornaments sway gently (delta=${swayDelta})`);
       assert.equal(s.tree.bulbs, 576);
       assert.equal(s.tree.garlandStrands, 4);
       assert.ok(s.tree.garlandMotes > 500, "gold motes follow every garland");
