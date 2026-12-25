@@ -173,8 +173,8 @@ export class Gifts {
         sheenColor: new THREE.Color(0xffffff),
         clearcoat: 0.06,
         envMapIntensity: 0.4,
-        emissive: 0xffd4a0,
-        emissiveIntensity: 0.075,
+        emissive: new THREE.Color(pal.paper).multiplyScalar(1.65),
+        emissiveIntensity: 0.22,
       });
       m.name = `paper-${pal.label}`;
       return m;
@@ -193,8 +193,8 @@ export class Gifts {
         sheenColor: new THREE.Color(0xffe4b6),
         side: THREE.DoubleSide,
         envMapIntensity: 0.48,
-        emissive: 0xffc680,
-        emissiveIntensity: 0.12,
+        emissive: new THREE.Color(pal.ribbon).multiplyScalar(1.35),
+        emissiveIntensity: 0.22,
       });
       m.name = `satin-${pal.label}`;
       return m;
@@ -308,8 +308,10 @@ export class Gifts {
 
         const bowScale = clamp(Math.min(w, d) * 1.0, 0.62, 1.02);
         const bowGroup = new THREE.Group();
-        bowGroup.position.set(0, 0.07, d * 0.84);
-        bowGroup.rotation.x = -0.43;
+        // Centre the bow on the lid and lift its base above the lid rim so
+        // the tails rest on the paper instead of cutting through the box.
+        bowGroup.position.set(0, 0.065 + 0.255 * bowScale, d * 0.48);
+        bowGroup.rotation.x = -0.32;
         const bow = new THREE.Mesh(makeBowGeometry(bowScale), ribbonMat);
         bow.castShadow = true;
         bowGroup.add(bow);

@@ -531,7 +531,7 @@ export class World {
     // Emissive materials cannot light their neighbours. A soft additive decal
     // gives the snow this warm practical pool without adding another hard light.
     this.warmPool = new THREE.Mesh(
-      new THREE.PlaneGeometry(28, 24),
+      new THREE.PlaneGeometry(38, 34),
       new THREE.MeshBasicMaterial({
         map: glow,
         color: 0xffb25f,

@@ -20,7 +20,7 @@ export const QUALITY = {
     aoHalf: false,
     bloom: true,
     bloomScale: 1,
-    dof: true,
+    dof: false,
     transmission: true,
     pointLights: 4,
     forest: 112,

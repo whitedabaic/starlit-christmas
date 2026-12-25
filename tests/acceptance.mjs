@@ -110,7 +110,7 @@ async function desktopFlow() {
       assert.equal(s.renderer.hdr, true);
       assert.equal(s.renderer.passes.ao, "medium");
       assert.equal(s.renderer.passes.bloom, "unreal");
-      assert.equal(s.renderer.passes.dof, "bokeh");
+      assert.equal(s.renderer.passes.dof, "off");
       assert.equal(s.tree.instancedNeedles, true);
       assert.equal(s.tree.needleGeometry, "3-sided-prism");
       assert.ok(s.tree.needles >= 100000, `high-tier needles=${s.tree.needles}`);
@@ -265,10 +265,10 @@ async function desktopFlow() {
       now = await state(page);
       assert.ok(Math.abs(now.angle - beforeWheel) > 0.05, "wheel rotates the view");
       const beforeLift = now.tilt;
-      await drag(page, 800, 480, 800, 440);
+      await drag(page, 800, 440, 800, 480);
       await page.waitForTimeout(450);
       now = await state(page);
-      assert.ok(now.tilt > beforeLift + 0.05, "dragging upward raises the camera, not only yaw");
+      assert.ok(now.tilt > beforeLift + 0.05, "dragging downward raises the camera, not only yaw");
       await page.waitForTimeout(300);
     });
 
@@ -464,7 +464,7 @@ async function desktopFlow() {
       assert.equal(now.qualityMode, "high");
       assert.equal(now.tree.needles >= 100000, true);
       assert.equal(now.renderer.passes.ao, "medium");
-      assert.equal(now.renderer.passes.dof, "bokeh");
+      assert.equal(now.renderer.passes.dof, "off");
       await domClick(page, '[data-quality="auto"]');
       now = await state(page);
       assert.equal(now.quality.auto, true);
@@ -532,6 +532,13 @@ async function desktopFlow() {
     metrics.desktopFps = await step("desktop: 高品质无头 GPU 性能采样", async () => {
       // Ensure a clean explore state in auto/high for a fair steady-state sample.
       if ((await state(page)).tier !== "high") await page.evaluate(() => window.__christmas.setQualityMode("high"));
+      // Sample the steady scene, not an ambient fireworks volley: clear active
+      // shells and restart the 7.5s cadence so burst particles cannot make
+      // this benchmark timing-dependent.
+      await page.evaluate(() => {
+        window.__starlitApp.fireworks?.clear();
+        window.__starlitApp._ambientFireworkTimer = 0;
+      });
       await page.waitForTimeout(900);
       const perf = await sampleFps(page, 3200);
       metrics.desktopFps = perf;

@@ -153,7 +153,7 @@ export class App {
       hardware: null,
       lastTierChange: null,
     };
-    this.introState = { dim: 0, reveal: 1.25, snow: 0.74, dust: 1, starScale: 2.2 };
+    this.introState = { dim: 0, reveal: 1.25, snow: 0.74, dust: 1, starScale: 2.45 };
     this.introTimeline = null;
     this.cardHideTimer = 0;
     this.introSnapTimer = 0;
@@ -634,7 +634,7 @@ export class App {
     tl.to(this.introState, { reveal: 1.25, duration: 2.35, ease: "power2.inOut" }, 0.8);
     tl.to(this.introState, { dust: 1, duration: 1.5, ease: "sine.inOut" }, 0.35);
     tl.to(this.introState, { snow: 0.74, duration: 1.25, ease: "sine.inOut" }, 2.8);
-    tl.to(this.introState, { starScale: 2.2, duration: 1.15, ease: "back.out(1.8)" }, 2.55);
+    tl.to(this.introState, { starScale: 2.45, duration: 1.15, ease: "back.out(1.8)" }, 2.55);
     this._markInteraction();
     this.dom.liveRegion.textContent = "圣诞夜正在亮起。轻触任意处可以跳过开场。";
     return true;
@@ -668,10 +668,10 @@ export class App {
     this._setHeaderInert(false);
     this._setSceneUiInert(false);
     if (skipped) this._clickShieldUntil = performance.now() + 340;
-    this.introState = { dim: 0, reveal: 1.25, snow: 0.74, dust: 1, starScale: 2.2 };
+    this.introState = { dim: 0, reveal: 1.25, snow: 0.74, dust: 1, starScale: 2.45 };
     this.world?.setDim(0);
     this.tree?.setReveal(1.25);
-    this.tree?.starHalo.scale.set(2.2, 2.2, 1);
+    this.tree?.starHalo.scale.set(2.45, 2.45, 1);
     if (this.snowfall) this.snowfall.uniforms.uOpacity.value = 0.74;
     this.stardust?.setPower(1);
     this.pipeline?.setExposure(BASE_EXPOSURE);
@@ -1028,10 +1028,9 @@ export class App {
     if (Math.hypot(event.clientX - this._drag.startX, event.clientY - this._drag.startY) > 5) this._drag.moved = true;
     if (this._drag.moved) {
       const yawStep = -dx * 0.0062;
-      // Drag upward to raise the camera toward the crown, matching the
-      // arrow-key direction; the old sign inverted the gesture so a quick
-      // upward drag hit the near-level stop and felt like horizontal-only orbit.
-      this.rig.orbitBy(yawStep, -dy * 0.0027);
+      // Dragging the scene downward raises the camera toward the crown; the
+      // extended minElevation keeps the opposite gesture visibly responsive too.
+      this.rig.orbitBy(yawStep, dy * 0.0027);
       const instant = yawStep / (dt / 1000);
       this._drag.velocity = this._drag.velocity * 0.55 + instant * 0.45;
       this._markInteraction();

@@ -6,7 +6,7 @@ import { snowHeight, TREE_BASE } from "../world/World.js";
 
 const FLOOR_Y = 0.85;
 const TOP_Y = 8.16;
-const STAR_Y = TOP_Y + 0.55;
+const STAR_Y = TOP_Y + 0.4;
 const NEEDLE_CANDIDATES = 132000;
 const TRUNK_TOP = TOP_Y + 0.32;
 const UP = new THREE.Vector3(0, 1, 0);
@@ -146,7 +146,7 @@ function makeMiniBowGeometry() {
   return merged;
 }
 
-function patchTreeMaterial(material, uniforms, key, { translucent = false, snow = false } = {}) {
+function patchTreeMaterial(material, uniforms, key, { translucent = false, snow = false, instanceGlow = 0 } = {}) {
   material.onBeforeCompile = (shader) => {
     shader.uniforms.uDissolve = uniforms.uDissolve;
     if (snow) shader.uniforms.uTreeBase = uniforms.uTreeBase;
@@ -268,8 +268,14 @@ function patchTreeMaterial(material, uniforms, key, { translucent = false, snow 
         ].join("\n"),
       );
     }
+    if (instanceGlow > 0) {
+      shader.fragmentShader = shader.fragmentShader.replace(
+        "#include <emissivemap_fragment>",
+        ["#include <emissivemap_fragment>", `totalEmissiveRadiance += vColor.rgb * ${instanceGlow.toFixed(3)};`].join("\n"),
+      );
+    }
   };
-  material.customProgramCacheKey = () => `starlit-tree-${key}-${translucent ? "t" : "s"}${snow ? "-snow" : ""}`;
+  material.customProgramCacheKey = () => `starlit-tree-${key}-${translucent ? "t" : "s"}${snow ? "-snow" : ""}${instanceGlow ? `-c${instanceGlow.toFixed(2)}` : ""}`;
   return material;
 }
 
@@ -650,14 +656,15 @@ export class Tree {
       this.solidRoot.add(m);
       return m;
     };
-    const physical = (opts) => patchTreeMaterial(new THREE.MeshPhysicalMaterial(opts), this.uniforms, `orn-${opts.name || "x"}`, {});
-    const metalMat = physical({ color: 0xffffff, metalness: 0.97, roughness: 0.34, clearcoat: 0.15, clearcoatRoughness: 0.22, envMapIntensity: 0.65, emissive: 0xffc06a, emissiveIntensity: 0.32 });
+    let physicalIndex = 0;
+    const physical = (opts, options = {}) => patchTreeMaterial(new THREE.MeshPhysicalMaterial(opts), this.uniforms, `orn-${opts.name || physicalIndex++}`, options);
+    const metalMat = physical({ color: 0xffffff, metalness: 0.97, roughness: 0.34, clearcoat: 0.15, clearcoatRoughness: 0.22, envMapIntensity: 0.65, emissive: 0xffc06a, emissiveIntensity: 0.42 }, { instanceGlow: 0.55 });
     metalMat.name = "metal";
-    const lacquerMat = physical({ color: 0xffffff, metalness: 0.12, roughness: 0.28, clearcoat: 0.55, clearcoatRoughness: 0.18, envMapIntensity: 0.55, emissive: 0xb9853d, emissiveIntensity: 0.16 });
+    const lacquerMat = physical({ color: 0xffffff, metalness: 0.12, roughness: 0.28, clearcoat: 0.55, clearcoatRoughness: 0.18, envMapIntensity: 0.55, emissive: 0xb9853d, emissiveIntensity: 0.24 }, { instanceGlow: 0.6 });
     lacquerMat.name = "lacquer";
-    const frostMat = physical({ color: 0xffffff, metalness: 0, roughness: 0.72, sheen: 0.4, sheenRoughness: 0.8, envMapIntensity: 0.25, emissive: 0xd8be8c, emissiveIntensity: 0.12 });
+    const frostMat = physical({ color: 0xffffff, metalness: 0, roughness: 0.72, sheen: 0.4, sheenRoughness: 0.8, envMapIntensity: 0.25, emissive: 0xd8be8c, emissiveIntensity: 0.16 }, { instanceGlow: 0.35 });
     frostMat.name = "frost";
-    const pearlMat = physical({ color: 0xffffff, metalness: 0.16, roughness: 0.33, clearcoat: 0.5, clearcoatRoughness: 0.2, iridescence: 0.32, iridescenceIOR: 1.32, envMapIntensity: 0.55, emissive: 0xffdfae, emissiveIntensity: 0.2 });
+    const pearlMat = physical({ color: 0xffffff, metalness: 0.16, roughness: 0.33, clearcoat: 0.5, clearcoatRoughness: 0.2, iridescence: 0.32, iridescenceIOR: 1.32, envMapIntensity: 0.55, emissive: 0xffdfae, emissiveIntensity: 0.26 }, { instanceGlow: 0.45 });
     pearlMat.name = "pearl";
     const glassTrans = patchTreeMaterial(
       new THREE.MeshPhysicalMaterial({
@@ -669,12 +676,13 @@ export class Tree {
         ior: 1.45,
         envMapIntensity: 0.7,
         emissive: 0xffd8a0,
-        emissiveIntensity: 0.1,
+        emissiveIntensity: 0.15,
         specularIntensity: 0.9,
         clearcoat: 0.4,
       }),
       this.uniforms,
       "orn-glass-trans",
+      { instanceGlow: 0.3 },
     );
     glassTrans.name = "glass-physical";
     const glassCheap = physical({
@@ -687,9 +695,9 @@ export class Tree {
       clearcoatRoughness: 0.06,
       envMapIntensity: 0.7,
       emissive: 0xffd8a0,
-      emissiveIntensity: 0.1,
+      emissiveIntensity: 0.15,
       depthWrite: false,
-    });
+    }, { instanceGlow: 0.32 });
     glassCheap.name = "glass-cheap";
 
     this.ornamentMeshes = {
@@ -704,7 +712,7 @@ export class Tree {
     this.ornamentPositions = Object.values(groups).flat().map((g) => ({ x: g.pos.x, y: g.pos.y, z: g.pos.z, weight: 0.03 }));
 
     // Gold caps and hanger loops share transforms with the baubles.
-    const capMat = patchTreeMaterial(new THREE.MeshStandardMaterial({ color: 0xd6aa62, metalness: 0.9, roughness: 0.36, envMapIntensity: 0.58, emissive: 0xb9853d, emissiveIntensity: 0.14 }), this.uniforms, "cap");
+    const capMat = patchTreeMaterial(new THREE.MeshStandardMaterial({ color: 0xd6aa62, metalness: 0.9, roughness: 0.36, envMapIntensity: 0.58, emissive: 0xb9853d, emissiveIntensity: 0.2 }), this.uniforms, "cap");
     this.capMat = capMat;
     const capGeo = new THREE.CylinderGeometry(0.22, 0.26, 0.2, 10);
     capGeo.translate(0, 1.07, 0);
@@ -791,7 +799,7 @@ export class Tree {
       [0.4, -0.32], [0.15, -0.24], [0.07, -0.1],
     ].map(([x, y]) => new THREE.Vector2(x, y));
     const bellGeo = new THREE.LatheGeometry(bellPts, 14);
-    const bellMat = physical({ color: 0xf3c779, metalness: 0.72, roughness: 0.32, envMapIntensity: 0.7, emissive: 0xffb44d, emissiveIntensity: 0.28, side: THREE.DoubleSide });
+    const bellMat = physical({ color: 0xf3c779, metalness: 0.72, roughness: 0.32, envMapIntensity: 0.7, emissive: 0xffb44d, emissiveIntensity: 0.4, side: THREE.DoubleSide });
     bellMat.name = "bell";
     const bellItems = [];
     for (let i = 0; i < 18; i++) {
@@ -825,8 +833,8 @@ export class Tree {
         clearcoat: 0.7,
         clearcoatRoughness: 0.2,
       envMapIntensity: 0.5,
-      emissive: 0xd8be8c,
-      emissiveIntensity: 0.08,
+        emissive: 0xd8be8c,
+      emissiveIntensity: 0.14,
         side: THREE.DoubleSide,
       }),
       this.uniforms,
@@ -869,7 +877,7 @@ export class Tree {
       roughness: 0.36,
       envMapIntensity: 0.55,
       emissive: 0xffb650,
-      emissiveIntensity: 0.45,
+      emissiveIntensity: 0.6,
       side: THREE.DoubleSide,
     });
     starOrnamentMat.name = "hanging-star";
@@ -915,7 +923,7 @@ export class Tree {
           sheenRoughness: 0.3,
           envMapIntensity: 0.5,
           emissive: 0x8f2532,
-          emissiveIntensity: 0.08,
+          emissiveIntensity: 0.12,
           side: THREE.DoubleSide,
         }),
         this.uniforms,
@@ -930,7 +938,7 @@ export class Tree {
           sheenRoughness: 0.26,
           envMapIntensity: 0.58,
           emissive: 0xb8874a,
-          emissiveIntensity: 0.1,
+          emissiveIntensity: 0.16,
           side: THREE.DoubleSide,
         }),
         this.uniforms,
@@ -1248,7 +1256,7 @@ export class Tree {
         clearcoat: 0.2,
         clearcoatRoughness: 0.24,
         emissive: 0xdb9a45,
-        emissiveIntensity: 0.8,
+        emissiveIntensity: 1.0,
         envMapIntensity: 1.2,
         side: THREE.DoubleSide,
       }),
@@ -1261,7 +1269,7 @@ export class Tree {
         metalness: 0.4,
         roughness: 0.32,
         emissive: 0xffbb5c,
-        emissiveIntensity: 2.0,
+        emissiveIntensity: 2.5,
         envMapIntensity: 0.95,
         side: THREE.DoubleSide,
       }),
@@ -1298,14 +1306,14 @@ export class Tree {
         map: this.glowTexture,
         color: 0xffd18a,
         transparent: true,
-        opacity: 0.28,
+        opacity: 0.34,
         blending: THREE.AdditiveBlending,
         depthWrite: false,
         depthTest: true,
         toneMapped: false,
       }),
     );
-    halo.scale.set(2.2, 2.2, 1);
+    halo.scale.set(2.45, 2.45, 1);
     star.add(halo);
     this.starHalo = halo;
 
@@ -1362,7 +1370,7 @@ export class Tree {
     star.add(this.starDust);
 
     this.starGroup = star;
-    const light = new THREE.PointLight(0xffcf86, 1.1, 5.2, 2);
+    const light = new THREE.PointLight(0xffcf86, 1.3, 5.2, 2);
     light.position.set(0, -1.15, 0.2);
     light.castShadow = false;
     star.add(light);
@@ -1429,7 +1437,7 @@ export class Tree {
     this.needleShadow.count = tier === "high" ? 16000 : tier === "medium" ? 8000 : 0;
     this.needleShadow.castShadow = cast;
     this.needleShadow.visible = cast;
-    this.starLight.intensity = tier === "high" ? 1.1 : tier === "medium" ? 0.85 : 0.6;
+    this.starLight.intensity = tier === "high" ? 1.3 : tier === "medium" ? 1.0 : 0.7;
     this.starLightBase = this.starLight.intensity;
     this.starDust.geometry.setDrawRange(0, tier === "high" ? 48 : tier === "medium" ? 30 : 16);
     this.starDustMat.uniforms.uOpacity.value = tier === "high" ? 0.56 : tier === "medium" ? 0.46 : 0.32;
@@ -1486,16 +1494,23 @@ export class Tree {
     this.uniforms.uReveal.value = reveal;
     this.uniforms.uPower.value = power;
     let starRise = 1;
+    let starFlare = 1;
     if (t > 0 && t < 14.45) {
       // The star keeps the same sweep as the bulbs: dim while the garlands
       // gather, then ignite only after the full top-to-bottom wave is lit.
       starRise = 1 - 0.92 * smoothstep(0, 0.8, t);
       starRise = Math.max(starRise, smoothstep(1.9, 2.72, t));
+      // Once every lamp is lit the star flares brighter than steady state;
+      // this brief peak is intentional and ends as the crown dissolves.
+      if (t > 2.2) {
+        starFlare = 1 + 0.95 * smoothstep(2.35, 2.9, t) * (1 - smoothstep(4.2, 5.1, t));
+      }
     }
-    this.starMatInner.emissiveIntensity = this.starBaseEmissive.inner * starRise;
-    this.starMatOuter.emissiveIntensity = this.starBaseEmissive.outer * starRise;
-    this.starHalo.material.opacity = 0.28 * starRise;
-    if (this.starLightBase != null) this.starLight.intensity = this.starLightBase * starRise;
+    const starGain = starRise * starFlare;
+    this.starMatInner.emissiveIntensity = this.starBaseEmissive.inner * starGain;
+    this.starMatOuter.emissiveIntensity = this.starBaseEmissive.outer * starGain;
+    this.starHalo.material.opacity = 0.34 * starGain;
+    if (this.starLightBase != null) this.starLight.intensity = this.starLightBase * starGain;
     if (t <= 0 || t >= 14.45) {
       this.uniforms.uDissolve.value = 0;
       this.solidRoot.visible = true;
@@ -1503,7 +1518,7 @@ export class Tree {
       this.uniforms.uPower.value = 1;
       this.starMatInner.emissiveIntensity = this.starBaseEmissive.inner;
       this.starMatOuter.emissiveIntensity = this.starBaseEmissive.outer;
-      this.starHalo.material.opacity = 0.28;
+      this.starHalo.material.opacity = 0.34;
       if (this.starLightBase != null) this.starLight.intensity = this.starLightBase;
     }
   }
@@ -1515,7 +1530,7 @@ export class Tree {
   update(time) {
     this._time = time;
     this.uniforms.uTime.value = time;
-    this.starHalo.material.opacity = 0.28 + Math.sin(time * 1.25) * 0.028;
+    this.starHalo.material.opacity = 0.34 + Math.sin(time * 1.25) * 0.03;
     this.starDustMat.uniforms.uTime.value = time;
   }
 
