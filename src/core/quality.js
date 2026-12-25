@@ -9,7 +9,7 @@ export const QUALITY = {
   high: {
     key: "high",
     label: "高",
-    needles: 118000,
+    needles: 105000,
     needleCard: false,
     ornaments: 1,
     bells: 1,
@@ -17,7 +17,7 @@ export const QUALITY = {
     shadow: 2048,
     shadowCasters: true,
     ao: true,
-    aoHalf: false,
+    aoHalf: true,
     bloom: true,
     bloomScale: 1,
     dof: false,

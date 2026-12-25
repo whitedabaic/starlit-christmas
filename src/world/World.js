@@ -81,9 +81,11 @@ function pineGeometry(seed, detailed = false) {
   const rng = mulberry32(seed);
   const positions = [];
   const colors = [];
-  const dark = new THREE.Color(0x1a463c);
-  const mid = new THREE.Color(0x2e644f);
-  const snow = new THREE.Color(0xe1edf1);
+  // Frost-white foliage: the leaves themselves carry the snow, without a
+  // separate snow layer or green patches cutting through it.
+  const dark = new THREE.Color(0x5f829e);
+  const mid = new THREE.Color(0x9bbbd2);
+  const snow = new THREE.Color(0xeaf4fb);
   const push = (x, y, z, c) => {
     positions.push(x, y, z);
     colors.push(c.r, c.g, c.b);
@@ -237,63 +239,6 @@ function buildProceduralEnvironment(renderer) {
   return rt;
 }
 
-function makeSkyLanternTexture() {
-  const c = document.createElement("canvas");
-  c.width = c.height = 64;
-  const x = c.getContext("2d");
-  const glow = x.createRadialGradient(32, 34, 2, 32, 34, 31);
-  glow.addColorStop(0, "rgba(255,211,120,0.55)");
-  glow.addColorStop(0.55, "rgba(255,180,80,0.18)");
-  glow.addColorStop(1, "rgba(255,160,60,0)");
-  x.fillStyle = glow;
-  x.fillRect(0, 0, 64, 64);
-  x.beginPath();
-  x.moveTo(32, 10);
-  x.bezierCurveTo(48, 10, 53, 27, 51, 40);
-  x.bezierCurveTo(50, 49, 43, 53, 32, 54);
-  x.bezierCurveTo(21, 53, 14, 49, 13, 40);
-  x.bezierCurveTo(11, 27, 16, 10, 32, 10);
-  x.closePath();
-  const body = x.createLinearGradient(0, 10, 0, 54);
-  body.addColorStop(0, "#fff7ce");
-  body.addColorStop(0.35, "#ffd477");
-  body.addColorStop(0.8, "#f4aa4d");
-  body.addColorStop(1, "#d98b32");
-  x.fillStyle = body;
-  x.fill();
-  x.save();
-  x.globalAlpha = 0.32;
-  x.strokeStyle = "#9a5a20";
-  x.lineWidth = 0.9;
-  for (let i = -1; i <= 1; i++) {
-    x.beginPath();
-    x.moveTo(32, 12);
-    x.bezierCurveTo(32 + i * 15, 22, 32 + i * 18, 43, 32, 54);
-    x.stroke();
-  }
-  x.beginPath();
-  x.moveTo(15, 30);
-  x.quadraticCurveTo(32, 35, 49, 30);
-  x.stroke();
-  x.restore();
-  x.fillStyle = "#922B40";
-  x.fillRect(25, 10, 14, 4);
-  x.fillRect(25, 52, 14, 4);
-  x.strokeStyle = "#922B40";
-  x.lineWidth = 1.4;
-  x.beginPath();
-  x.moveTo(32, 56);
-  x.lineTo(32, 60);
-  x.stroke();
-  x.fillStyle = "#FFD477";
-  x.beginPath();
-  x.arc(32, 60.5, 1.5, 0, TAU);
-  x.fill();
-  const tex = new THREE.CanvasTexture(c);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  return tex;
-}
-
 export class World {
   constructor({ scene, renderer, tier, textures }) {
     this.scene = scene;
@@ -307,7 +252,7 @@ export class World {
     this.dim = 0;
     this.tempDisposables = [];
 
-    this.scene.fog = new THREE.FogExp2(0x17364a, 0.0105);
+    this.scene.fog = new THREE.FogExp2(0x17364a, 0.0115);
     this.scene.background = new THREE.Color(0x071c30);
 
     this._buildEnvironment();
@@ -315,8 +260,7 @@ export class World {
     this._buildMountains();
     this._buildSnowfield();
     this._buildForest();
-    this._buildSkyLanterns();
-    this._buildMoonbeam();
+    this._buildMoonlightPool();
     this._buildLights();
     this.setTier(tier);
   }
@@ -397,7 +341,7 @@ export class World {
 
     // Stars on a camera-following sphere. The fixed orientation gives real 360° parallax-free sky.
     const rng = mulberry32(0x57a125);
-    const count = 1750;
+    const count = 2200;
     const pos = [];
     const sizes = [];
     const phases = [];
@@ -408,10 +352,10 @@ export class World {
       const rr = Math.sqrt(Math.max(0, 1 - Math.min(1, y * y)));
       pos.push(Math.cos(phi) * rr * 140, y * 140, Math.sin(phi) * rr * 140);
       const big = Math.pow(rng(), 5.5);
-      sizes.push(0.75 + big * 4.0);
+      sizes.push(0.88 + big * 4.8);
       phases.push(rng());
       const warm = rng() < 0.25;
-      const bright = 0.55 + big * 0.45 + rng() * 0.2;
+      const bright = 0.66 + big * 0.5 + rng() * 0.18;
       tints.push(warm ? 0.95 * bright : 0.72 * bright, warm ? 0.83 * bright : 0.84 * bright, warm ? 0.63 * bright : 1.0 * bright);
     }
     const starGeo = new THREE.BufferGeometry();
@@ -532,112 +476,17 @@ export class World {
     this.moonGroup.children[0].lookAt(0, 0, 0);
   }
 
-  _buildSkyLanterns() {
-    const count = 84;
-    const rng = mulberry32(7718);
-    const positions = new Float32Array(count * 3);
-    const seeds = new Float32Array(count * 4);
-    for (let i = 0; i < count; i++) {
-      positions[i * 3] = -30 + rng() * 38;
-      positions[i * 3 + 1] = 10.5;
-      positions[i * 3 + 2] = -42 - rng() * 40;
-      seeds[i * 4] = rng();
-      seeds[i * 4 + 1] = rng();
-      seeds[i * 4 + 2] = rng();
-      seeds[i * 4 + 3] = rng();
-    }
-    const geo = new THREE.BufferGeometry();
-    geo.setAttribute("position", new THREE.BufferAttribute(positions, 3));
-    geo.setAttribute("aSeed", new THREE.BufferAttribute(seeds, 4));
-    const tex = makeSkyLanternTexture();
-    this.tempDisposables.push(tex);
-    this.skyLanternMat = new THREE.ShaderMaterial({
-      transparent: true,
-      depthWrite: false,
-      // These are distant lights; mountains and trees must not hide the
-      // whole flight and make the sky look empty.
-      depthTest: false,
-      blending: THREE.NormalBlending,
-      uniforms: {
-        uTime: { value: 0 },
-        uDpr: { value: 1 },
-        uOpacity: { value: 0.94 },
-        uMap: { value: tex },
-      },
-      vertexShader: [
-        "uniform float uTime; uniform float uDpr; uniform float uOpacity;",
-        "attribute vec4 aSeed; varying float vFade;",
-        "void main() {",
-        "  vec3 p = position;",
-        "  float flight = fract(aSeed.y + uTime * (0.12 + aSeed.x * 0.05));",
-        "  p.x += flight * 22.0;",
-        "  p.y = 11.5 + flight * 12.5;",
-        "  float fade = smoothstep(0.0, 0.12, flight) * (1.0 - smoothstep(0.84, 1.0, flight));",
-        "  vFade = fade * uOpacity * (0.82 + 0.18 * sin(uTime * (0.55 + aSeed.w * 0.4) + aSeed.x * 30.0));",
-        "  vec4 mv = modelViewMatrix * vec4(p, 1.0);",
-        "  gl_Position = projectionMatrix * mv;",
-        "  gl_PointSize = clamp((0.55 + aSeed.w * 0.45) * uDpr * 2000.0 / max(4.0, -mv.z), 8.0, 70.0);",
-        "}",
-      ].join("\n"),
-      fragmentShader: [
-        "uniform sampler2D uMap; varying float vFade;",
-        "void main() {",
-        "  vec4 texel = texture2D(uMap, vec2(gl_PointCoord.x, 1.0 - gl_PointCoord.y));",
-        "  if (texel.a < 0.015 || vFade < 0.01) discard;",
-        "  gl_FragColor = vec4(texel.rgb, texel.a * vFade);",
-        "}",
-      ].join("\n"),
-    });
-    this.skyLanterns = new THREE.Points(geo, this.skyLanternMat);
-    this.skyLanterns.name = "floating-sky-lanterns";
-    this.skyLanterns.frustumCulled = false;
-    this.skyLanterns.renderOrder = 1;
-    this.skyLanternTotal = count;
-    this.root.add(this.skyLanterns);
-  }
-
-  _buildMoonbeam() {
-    this.moonbeamMat = new THREE.ShaderMaterial({
-      transparent: true,
-      depthWrite: false,
-      depthTest: true,
-      blending: THREE.AdditiveBlending,
-      side: THREE.DoubleSide,
-      uniforms: { uTime: { value: 0 }, uOpacity: { value: 1 } },
-      vertexShader: [
-        "varying vec2 vUv;",
-        "void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }",
-      ].join("\n"),
-      fragmentShader: [
-        "uniform float uTime; uniform float uOpacity; varying vec2 vUv;",
-        "void main() {",
-        "  float across = smoothstep(0.0, 0.26, vUv.x) * smoothstep(1.0, 0.74, vUv.x);",
-        "  float along = smoothstep(0.0, 0.075, vUv.y) * (1.0 - smoothstep(0.80, 1.0, vUv.y));",
-        "  float streaks = (0.5 + 0.5 * sin(vUv.x * 17.0 + vUv.y * 8.0 + uTime * 0.12)) * (0.6 + 0.4 * sin(vUv.x * 7.0 - vUv.y * 22.0 - uTime * 0.08));",
-        "  float alpha = across * along * (0.55 + 0.45 * streaks) * (0.24 - 0.1 * vUv.y) * uOpacity;",
-        "  gl_FragColor = vec4(0.5, 0.7, 1.0, alpha);",
-        "}",
-      ].join("\n"),
-    });
-    this.moonbeamRoot = new THREE.Group();
-    this.moonbeamRoot.name = "cool-moonbeam";
-    const plane = new THREE.PlaneGeometry(1, 1, 1, 1);
-    for (let i = 0; i < 2; i++) {
-      const sheet = new THREE.Mesh(plane, this.moonbeamMat);
-      sheet.rotation.y = i * Math.PI * 0.5;
-      sheet.frustumCulled = false;
-      sheet.renderOrder = 1;
-      this.moonbeamRoot.add(sheet);
-    }
-    this.root.add(this.moonbeamRoot);
+  _buildMoonlightPool() {
+    // No visible ray: the moonlight only lifts the snow luminance in a soft
+    // pool beside the tree, like the moonlight in a blue winter forest.
     this._moonPoolPos = new THREE.Vector3(-5.8, snowHeight(-5.8, 2.8) + 0.15, 2.8);
     const moonPoolTex = makeGlowTexture(128);
     this.tempDisposables.push(moonPoolTex);
     this.moonPoolMat = new THREE.MeshBasicMaterial({
       map: moonPoolTex,
-      color: 0xb8d4ff,
+      color: 0xb2ceff,
       transparent: true,
-      opacity: 0.3,
+      opacity: 0.4,
       blending: THREE.AdditiveBlending,
       depthWrite: false,
       toneMapped: false,
@@ -646,25 +495,9 @@ export class World {
     this.moonPool = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), this.moonPoolMat);
     this.moonPool.rotation.x = -Math.PI / 2;
     this.moonPool.position.copy(this._moonPoolPos);
-    this.moonPool.scale.set(14, 9.5, 1);
+    this.moonPool.scale.set(20, 14, 1);
     this.moonPool.renderOrder = 2;
     this.root.add(this.moonPool);
-    this._beamUp = new THREE.Vector3(0, 1, 0);
-    this._beamStart = new THREE.Vector3();
-    this._beamEnd = new THREE.Vector3();
-    this._beamDir = new THREE.Vector3();
-    this._beamMid = new THREE.Vector3();
-  }
-
-  _updateMoonbeam(camera) {
-    this._beamStart.copy(camera.position).addScaledVector(this.moonDirection, 126);
-    this._beamEnd.copy(this._moonPoolPos);
-    this._beamDir.subVectors(this._beamEnd, this._beamStart);
-    const length = this._beamDir.length();
-    this._beamMid.addVectors(this._beamStart, this._beamEnd).multiplyScalar(0.5);
-    this.moonbeamRoot.position.copy(this._beamMid);
-    this.moonbeamRoot.quaternion.setFromUnitVectors(this._beamUp, this._beamDir.normalize());
-    this.moonbeamRoot.scale.set(6.4, length, 6.4);
   }
 
   _buildMountains() {
@@ -811,11 +644,11 @@ export class World {
     const count = 128;
     for (let i = 0; i < count; i++) {
       const a = (i / count) * TAU + (rng() - 0.5) * 0.3;
-      const r = 48 + Math.pow(rng(), 0.78) * 62;
+      const r = 58 + Math.pow(rng(), 0.78) * 66;
       const x = Math.cos(a) * r;
       const z = Math.sin(a) * r;
-      const scale = (0.64 + rng() * 0.4) * (1 + r / 320);
-      const height = 4.4 + rng() * 3.4 + r * 0.012;
+      const scale = (0.64 + rng() * 0.35) * (1 + r / 340);
+      const height = 3.9 + rng() * 2.8 + r * 0.011;
       const holder = new THREE.Object3D();
       holder.position.set(x, snowHeight(x, z) - 0.06, z);
       holder.rotation.y = rng() * TAU;
@@ -823,8 +656,8 @@ export class World {
       holder.updateMatrix();
       const bucket = rng() < 0.26 ? 2 : Math.floor(rng() * 2);
       // Aerial perspective: farther pines fade toward the moonlit haze colour.
-      const haze = smoothstep(46, 110, r);
-      const tint = new THREE.Color(0xffffff).lerp(new THREE.Color(0xaec8da), 0.1 + haze * 0.85);
+      const haze = smoothstep(54, 122, r);
+      const tint = new THREE.Color(0xffffff).lerp(new THREE.Color(0xa9c4dd), 0.08 + haze * 0.8);
       buckets[bucket].push({ matrix: holder.matrix.clone(), color: tint });
     }
     this.forestMeshes = [];
@@ -927,7 +760,6 @@ export class World {
     });
     const glints = tier === "high" ? 900 : tier === "medium" ? 460 : 200;
     this.snowGlints.geometry.setDrawRange(0, glints);
-    this.skyLanterns.geometry.setDrawRange(0, tier === "high" ? 84 : tier === "medium" ? 48 : 24);
     this.contactShadow.material.opacity = tier === "low" ? 0.5 : tier === "medium" ? 0.52 : 0.55;
   }
 
@@ -945,9 +777,7 @@ export class World {
     this.starMat.uniforms.uOpacity.value = 0.9 * (1 - this.dim * 0.25);
     this.snowMat.envMapIntensity = 0.2 * (1 - this.dim * 0.55);
     this.snowGlints.material.uniforms.uOpacity.value = 0.28 * (1 - this.dim * 0.5);
-    this.skyLanternMat.uniforms.uOpacity.value = 0.94 * (1 - this.dim * 0.55);
-    this.moonbeamMat.uniforms.uOpacity.value = 1 - this.dim * 0.45;
-    this.moonPoolMat.opacity = 0.3 * (1 - this.dim * 0.25);
+    this.moonPoolMat.opacity = 0.4 * (1 - this.dim * 0.25);
     this.warmPool.material.opacity = 0.34 * (1 - this.dim * 0.85);
   }
 
@@ -963,10 +793,6 @@ export class World {
     this.starMat.uniforms.uDpr.value = pixelRatio;
     this.snowGlints.material.uniforms.uTime.value = time;
     this.snowGlints.material.uniforms.uDpr.value = pixelRatio;
-    this.skyLanternMat.uniforms.uTime.value = time;
-    this.skyLanternMat.uniforms.uDpr.value = pixelRatio;
-    this.moonbeamMat.uniforms.uTime.value = time;
-    this._updateMoonbeam(camera);
     this.moonHalo.material.opacity = 0.24 + Math.sin(time * 0.25) * 0.025;
   }
 
@@ -981,11 +807,8 @@ export class World {
       mountains: this.mountains.children.length,
       forestInstances: this.forestMeshes.reduce((sum, mesh) => sum + mesh.count, 0),
       forest: true,
-      stars: 1500,
+      stars: 2200,
       aurora: true,
-      skyLanterns: this.skyLanterns.geometry.drawRange.count,
-      skyLanternTotal: this.skyLanternTotal,
-      moonbeam: true,
       moonPool: true,
       environment: "procedural PMREM",
       fog: "FogExp2",

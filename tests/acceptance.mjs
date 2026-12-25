@@ -111,7 +111,7 @@ async function desktopFlow() {
       assert.equal(s.renderer.toneMapping, "ACESFilmic");
       assert.equal(s.renderer.outputColorSpace, "srgb");
       assert.equal(s.renderer.hdr, true);
-      assert.equal(s.renderer.passes.ao, "medium");
+      assert.equal(s.renderer.passes.ao, "low-half-res");
       assert.equal(s.renderer.passes.bloom, "unreal");
       assert.equal(s.renderer.passes.dof, "off");
       assert.equal(s.tree.instancedNeedles, true);
@@ -124,16 +124,14 @@ async function desktopFlow() {
       assert.equal(s.tree.snowGeometry, false);
       assert.equal(s.tree.ornaments, 60);
       assert.ok(s.tree.ornamentInstances >= 50);
-      assert.equal(s.tree.crystals, 18);
-      assert.equal(s.tree.bells, 28);
-      assert.equal(s.tree.snowflakes, 30);
-      assert.equal(s.tree.smallStars, 24);
-      assert.equal(s.tree.bows, 12);
-      assert.equal(s.tree.miniGifts, 16);
-      assert.equal(s.tree.miniLanterns, 12);
+      assert.equal(s.tree.crystals, 14);
+      assert.equal(s.tree.bells, 24);
+      assert.equal(s.tree.snowflakes, 24);
+      assert.equal(s.tree.smallStars, 18);
+      assert.equal(s.tree.bows, 10);
+      assert.equal(s.tree.miniGifts, 12);
+      assert.equal(s.tree.miniLanterns, 10);
       assert.equal(s.tree.ornamentTypes.length, 8);
-      assert.equal(s.world.skyLanterns, 84);
-      assert.equal(s.world.moonbeam, true);
       assert.equal(s.world.moonPool, true);
       assert.equal(s.tree.sway, true);
       const swayDelta = await page.evaluate(async () => {
@@ -482,7 +480,7 @@ async function desktopFlow() {
       now = await state(page);
       assert.equal(now.qualityMode, "high");
       assert.equal(now.tree.needles >= 100000, true);
-      assert.equal(now.renderer.passes.ao, "medium");
+      assert.equal(now.renderer.passes.ao, "low-half-res");
       assert.equal(now.renderer.passes.dof, "off");
       await domClick(page, '[data-quality="auto"]');
       now = await state(page);

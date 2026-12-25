@@ -686,7 +686,7 @@ export class Tree {
     const finishNames = ["metal", "metal", "metal", "pearl", "lacquer", "metal", "frost", "metal", "lacquer", "metal", "glass"];
     const groups = { metal: [], lacquer: [], frost: [], pearl: [], glass: [] };
     for (let i = 0; i < 60; i++) {
-      const y = 1.13 + (i / 60) * 6.6 + (rng() - 0.5) * 0.16;
+      const y = 1.05 + Math.pow(i / 60, 1.55) * 6.45 + (rng() - 0.5) * 0.16;
       const theta = i * 2.39996323 + 0.7 + rng() * 0.2;
       const interior = rng() < 0.15 ? 0.72 : 1;
       const radius = (crownRadius(y) * (0.82 + rng() * 0.14) + 0.08) * interior;
@@ -801,8 +801,8 @@ export class Tree {
 
     // Crystal drops: elongated octahedra with gold caps, placed like winter jewels.
     const crystalGroup = [];
-    for (let i = 0; i < 18; i++) {
-      const y = 1.45 + (i / 18) * 6.0 + (rng() - 0.5) * 0.24;
+    for (let i = 0; i < 14; i++) {
+      const y = 1.1 + Math.pow(i / 14, 1.5) * 6.1 + (rng() - 0.5) * 0.2;
       const theta = i * 2.39996323 + 2.7;
       const radius = crownRadius(y) * (0.88 + rng() * 0.08) + 0.045;
       crystalGroup.push({
@@ -866,8 +866,8 @@ export class Tree {
     const bellMat = physical({ color: 0xffd477, metalness: 0.72, roughness: 0.32, envMapIntensity: 0.7, emissive: 0xffb44d, emissiveIntensity: 0.4, side: THREE.DoubleSide });
     bellMat.name = "bell";
     const bellItems = [];
-    for (let i = 0; i < 28; i++) {
-      const y = 1.4 + (i / 28) * 6.0 + (rng() - 0.5) * 0.2;
+    for (let i = 0; i < 24; i++) {
+      const y = 1.1 + Math.pow(i / 24, 1.55) * 6.15 + (rng() - 0.5) * 0.2;
       const theta = i * 2.39996323 + 4.2;
       const r = crownRadius(y) * (0.86 + rng() * 0.07) + 0.06;
       bellItems.push({ pos: new THREE.Vector3(Math.sin(theta) * r, y, Math.cos(theta) * r), s: 0.225 + rng() * 0.075, rot: rng() * 0.5 - 0.25 });
@@ -905,8 +905,8 @@ export class Tree {
       "snowflake",
     );
     const snowflakeItems = [];
-    for (let i = 0; i < 30; i++) {
-      const y = 1.28 + (i / 30) * 6.35 + (rng() - 0.5) * 0.18;
+    for (let i = 0; i < 24; i++) {
+      const y = 1.08 + Math.pow(i / 24, 1.55) * 6.25 + (rng() - 0.5) * 0.2;
       const theta = i * 2.39996323 + 5.6;
       const r = crownRadius(y) * (0.92 + rng() * 0.05) + 0.05;
       snowflakeItems.push({
@@ -946,8 +946,8 @@ export class Tree {
     });
     starOrnamentMat.name = "hanging-star";
     const starItems = [];
-    for (let i = 0; i < 24; i++) {
-      const y = 1.25 + (i / 24) * 6.3 + (rng() - 0.5) * 0.2;
+    for (let i = 0; i < 18; i++) {
+      const y = 1.1 + Math.pow(i / 18, 1.55) * 6.2 + (rng() - 0.5) * 0.2;
       const theta = i * 2.39996323 + 3.1;
       const r = crownRadius(y) * (0.91 + rng() * 0.06) + 0.06;
       starItems.push({
@@ -1010,8 +1010,8 @@ export class Tree {
       ),
     ];
     const bowItems = [];
-    for (let i = 0; i < 12; i++) {
-      const y = 1.45 + (i / 12) * 6.25 + (rng() - 0.5) * 0.2;
+    for (let i = 0; i < 10; i++) {
+      const y = 1.2 + Math.pow(i / 10, 1.55) * 6.0 + (rng() - 0.5) * 0.2;
       const theta = i * 2.39996323 + 1.1;
       const r = crownRadius(y) * (0.9 + rng() * 0.07) + 0.05;
       bowItems.push({
@@ -1061,8 +1061,8 @@ export class Tree {
     miniGiftMat.name = "mini-gift";
     const miniGiftColors = [gold, gold, gold, gold, gold, christmasRed, pine, snowWhite, midnightBlue];
     const miniGiftItems = [];
-    for (let i = 0; i < 16; i++) {
-      const y = 1.3 + (i / 16) * 6.2 + (rng() - 0.5) * 0.2;
+    for (let i = 0; i < 12; i++) {
+      const y = 1.1 + Math.pow(i / 12, 1.5) * 6.15 + (rng() - 0.5) * 0.2;
       const theta = i * 2.39996323 + 0.36;
       const r = crownRadius(y) * (0.9 + rng() * 0.05) + 0.07;
       miniGiftItems.push({
@@ -1117,8 +1117,8 @@ export class Tree {
     }
     const lanternCapGeo = mergeGeometries(lanternCapGeos, false);
     const miniLanternItems = [];
-    for (let i = 0; i < 12; i++) {
-      const y = 1.35 + (i / 12) * 6.05 + (rng() - 0.5) * 0.2;
+    for (let i = 0; i < 10; i++) {
+      const y = 1.15 + Math.pow(i / 10, 1.5) * 6.0 + (rng() - 0.5) * 0.2;
       const theta = i * 2.39996323 + 5.95;
       const r = crownRadius(y) * (0.89 + rng() * 0.06) + 0.07;
       miniLanternItems.push({
@@ -1621,7 +1621,7 @@ export class Tree {
 
   static cfgFor(tier) {
     return {
-      needles: tier === "high" ? 118000 : tier === "medium" ? 56000 : 48000,
+      needles: tier === "high" ? 105000 : tier === "medium" ? 56000 : 48000,
       needleCard: tier === "low",
       ornaments: tier === "high" ? 1 : tier === "medium" ? 0.78 : 0.7,
       bells: tier === "high" ? 1 : tier === "medium" ? 0.7 : 0.55,
