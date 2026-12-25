@@ -234,6 +234,14 @@ async function desktopFlow() {
       assert.equal(now.directionEnglish, "FRONT VIEW");
       const wrapped = Math.atan2(Math.sin(now.angle - start.angle), Math.cos(now.angle - start.angle));
       assert.ok(Math.abs(wrapped) < 0.12, `full circle returns to the front; wrapped delta=${wrapped}`);
+      const tiltBeforeDown = now.tilt;
+      await pressKey(page, "ArrowDown");
+      await page.waitForTimeout(350);
+      now = await state(page);
+      assert.ok(now.tilt < tiltBeforeDown - 0.03, "ArrowDown can lower the view below its default angle");
+      await pressKey(page, "ArrowUp");
+      await page.waitForTimeout(350);
+      now = await state(page);
       const beforeTilt = now.tilt;
       await pressKey(page, "ArrowUp");
       await page.waitForTimeout(350);
@@ -298,6 +306,7 @@ async function desktopFlow() {
       assert.ok(now.magic.time > 0 && now.magic.time < 14.5);
       assert.ok(now.camera.push < 0.995, "camera gently pushes in");
       assert.ok(now.tree.lightPower < 1, "lamps dim before the wave turns up");
+      assert.ok(now.tree.star.emissive < now.tree.star.emissiveBase * 0.3, "the star waits dark while the bulbs dim");
       await page.waitForFunction(() => {
         const x = window.__christmas.getState();
         return x.magic.time > 3.4 && x.magic.time < 5.2;
@@ -305,6 +314,7 @@ async function desktopFlow() {
       now = await state(page);
       const midDissolve = now.tree.dissolve;
       assert.ok(midDissolve > 0.02 && midDissolve < 0.99, `tree must dissolve continuously, got ${midDissolve}`);
+      assert.ok(now.tree.star.emissive >= now.tree.star.emissiveBase * 0.95, "the star ignites after the light sweep finishes");
       assert.equal(now.magic.phase, 1);
       await page.waitForFunction(() => {
         const x = window.__christmas.getState();
@@ -371,6 +381,7 @@ async function desktopFlow() {
       const early = await state(page);
       assert.equal(early.gifts.openIndex, gift.index);
       assert.ok(early.gifts.lidOpen < 1, "lid opens over time, not by swapping models");
+      assert.equal(early.giftDust.alive, 0, "gold dust starts only after the lid animation finishes");
       assert.equal(early.giftNoteOpen, false, "the blessing is revealed after the lid begins to open");
       try {
         await page.waitForFunction(() => window.__christmas.getState().giftNoteOpen, null, { timeout: 7000 });

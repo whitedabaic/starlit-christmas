@@ -349,7 +349,7 @@ button:focus-visible,
 .scene-kicker {
   margin: 0 0 14px;
   color: rgba(232, 203, 157, 0.78);
-  font: 500 10px/1.5 var(--font-serif-en);
+  font: 500 15px/1.5 var(--font-serif-en);
   letter-spacing: 0.28em;
   white-space: nowrap;
 }
@@ -1153,7 +1153,7 @@ button:focus-visible,
   .brand-title { font-size: 17px; letter-spacing: 0.15em; }
   .brand-kicker { font-size: 8px; letter-spacing: 0.23em; }
   .scene-greeting { top: calc(79px + env(safe-area-inset-top)); left: 21px; max-width: 250px; transform: none; }
-  .scene-kicker { margin-bottom: 8px; font-size: 8px; }
+  .scene-kicker { margin-bottom: 8px; font-size: 11px; }
   .scene-wish { font-size: clamp(20px, 5.4vw, 28px); line-height: 1.35; letter-spacing: 0.1em; }
   .scene-sub { display: none; }
   .scene-footnote { left: 50%; bottom: calc(13px + env(safe-area-inset-bottom)); width: 100%; padding: 0 16px; font-size: 9px; letter-spacing: 0.13em; text-align: center; transform: translateX(-50%); }

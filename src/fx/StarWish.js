@@ -184,12 +184,12 @@ export class StarWish {
           vec3 rose = vec3(1.0, 0.34, 0.38);
           vec3 col = mix(goldLo, goldHi, smoothstep(0.12, 0.92, seed.y));
           col = mix(col, rose, smoothstep(0.68, 0.99, seed.z) * (0.28 + 0.3 * heartHold));
-          float energy = 1.35 + seed.x * 0.35 + heartHold * 0.3;
-          vTint = col * energy * (0.84 + 0.2 * twinkle);
+          float energy = 1.55 + seed.x * 0.4 + heartHold * 0.35;
+          vTint = col * energy * (0.86 + 0.2 * twinkle);
           vAlpha = appear * fadeOut * (0.74 + 0.26 * seed.w) * uOpacity;
           vSeed = seed.x;
-          float baseSize = mix(0.037, 0.072, seed.w);
-          gl_PointSize = clamp(baseSize * uDpr * 610.0 / depth, 1.0, 12.0);
+          float baseSize = mix(0.048, 0.092, seed.w);
+          gl_PointSize = clamp(baseSize * uDpr * 700.0 / depth, 1.0, 16.0);
         }
       `,
       fragmentShader: `

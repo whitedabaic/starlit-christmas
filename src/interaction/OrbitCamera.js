@@ -26,7 +26,9 @@ export class OrbitCamera {
     this.yawVelocity = 0;
     this.pushTarget = 1;
     this.push = 1;
-    this.minElevation = 0.025;
+    // Leave room below the near-level starting angle so ArrowDown / a
+    // downward drag also produces a visible tilt instead of stopping after 2°.
+    this.minElevation = -0.16;
     this.maxElevation = 1.08;
     this.autoRotate = false;
     this.autoSpeed = 0.035;
