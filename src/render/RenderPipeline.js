@@ -116,10 +116,10 @@ export class RenderPipeline {
     }
 
     if (cfg.bloom) {
-      const bloom = new UnrealBloomPass(new THREE.Vector2(w, h), 0.22, 0.48, this.hdr ? 1.16 : 0.76);
-      bloom.threshold = this.hdr ? 1.16 : 0.76;
-      bloom.strength = cfg.bloomScale < 0.5 ? 0.14 : 0.22;
-      bloom.radius = 0.48;
+      const bloom = new UnrealBloomPass(new THREE.Vector2(w, h), 0.18, 0.44, this.hdr ? 1.2 : 0.76);
+      bloom.threshold = this.hdr ? 1.2 : 0.76;
+      bloom.strength = cfg.bloomScale < 0.5 ? 0.12 : 0.18;
+      bloom.radius = 0.44;
       bloom.enabled = true;
       if (cfg.bloomScale < 1) bloom.setSize(w * cfg.bloomScale, h * cfg.bloomScale);
       composer.addPass(bloom);

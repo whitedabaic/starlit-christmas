@@ -528,6 +528,26 @@ export class World {
     this.contactShadow = contact;
     this.contactMat = shadowMat;
 
+    // Emissive materials cannot light their neighbours. A soft additive decal
+    // gives the snow this warm practical pool without adding another hard light.
+    this.warmPool = new THREE.Mesh(
+      new THREE.PlaneGeometry(15, 13),
+      new THREE.MeshBasicMaterial({
+        map: glow,
+        color: 0xffb25f,
+        transparent: true,
+        opacity: 0.14,
+        depthWrite: false,
+        blending: THREE.NormalBlending,
+        toneMapped: false,
+        fog: false,
+      }),
+    );
+    this.warmPool.rotation.x = -Math.PI / 2;
+    this.warmPool.position.set(0, snowHeight(0, 0) + 0.05, 0.7);
+    this.warmPool.renderOrder = 2;
+    this.root.add(this.warmPool);
+
     // Low ground mist: a few large, almost-invisible bands at the forest's
     // feet give the middle distance an airy separation from the clear snow.
     this.mistSprites = [];
@@ -612,7 +632,7 @@ export class World {
 
   _buildLights() {
     const L = (this.lights = {});
-    L.hemi = new THREE.HemisphereLight(0xb3d0f4, 0x303d45, 0.62);
+    L.hemi = new THREE.HemisphereLight(0xb3d0f4, 0x303d45, 0.56);
     this.scene.add(L.hemi);
     L.moon = new THREE.DirectionalLight(0xaec9ff, 2.1);
     L.moon.position.set(-7.5, 15, 8.5);
@@ -629,11 +649,11 @@ export class World {
     L.moon.shadow.normalBias = 0.05;
     this.scene.add(L.moon, L.moon.target);
 
-    L.warm = new THREE.DirectionalLight(0xffca8c, 1.28);
+    L.warm = new THREE.DirectionalLight(0xffca8c, 1.0);
     L.warm.position.set(9, 7, 10);
     L.warm.target.position.set(0, 4, 0);
     this.scene.add(L.warm, L.warm.target);
-    L.rim = new THREE.DirectionalLight(0x93b6f5, 0.52);
+    L.rim = new THREE.DirectionalLight(0x93b6f5, 0.42);
     L.rim.position.set(-5, 8, -10);
     L.rim.target.position.set(0, 5, 0);
     this.scene.add(L.rim, L.rim.target);
@@ -646,7 +666,7 @@ export class World {
       [-0.5, 2.9, -1.5],
     ];
     for (const p of warmSpots) {
-      const light = new THREE.PointLight(0xffb66a, 8.5, 5.4, 2);
+      const light = new THREE.PointLight(0xffb66a, 5.2, 5.4, 2);
       light.position.set(p[0], p[1], p[2]);
       light.castShadow = false;
       this.scene.add(light);
@@ -654,7 +674,7 @@ export class World {
     }
     // A soft practical at the foot of the tree makes the snow feel warmed from
     // within the branches, the way a real tree with warm bulbs would feel.
-    L.hearth = new THREE.PointLight(0xffb363, 20, 11, 2);
+    L.hearth = new THREE.PointLight(0xffb363, 13, 11, 2);
     L.hearth.position.set(0.15, 2.05, 0.45);
     L.hearth.castShadow = false;
     this.scene.add(L.hearth);
@@ -681,7 +701,7 @@ export class World {
     const pointCount = tier === "high" ? 4 : tier === "medium" ? 2 : 1;
     this.lights.pointLights.forEach((l, i) => (l.visible = i < pointCount));
     this.lights.hearth.intensity = this.base.hearth * (tier === "high" ? 1 : tier === "medium" ? 0.62 : 0.28);
-    this.lights.pointLights.forEach((l, i) => (l.intensity = (this.base?.points?.[i] ?? 8.5) * this.currentDimFactor(i)));
+    this.lights.pointLights.forEach((l, i) => (l.intensity = (this.base?.points?.[i] ?? 5.2) * this.currentDimFactor(i)));
     const forestFactor = tier === "high" ? 1 : tier === "medium" ? 0.73 : 0.47;
     this.forestMeshes.forEach((mesh) => {
       mesh.userData.fullCount ??= mesh.count;
@@ -706,6 +726,7 @@ export class World {
     this.starMat.uniforms.uOpacity.value = 0.9 * (1 - this.dim * 0.25);
     this.snowMat.envMapIntensity = 0.2 * (1 - this.dim * 0.55);
     this.snowGlints.material.uniforms.uOpacity.value = 0.28 * (1 - this.dim * 0.5);
+    this.warmPool.material.opacity = 0.14 * (1 - this.dim * 0.85);
   }
 
   currentDimFactor(i) {

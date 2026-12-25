@@ -166,13 +166,15 @@ export class Gifts {
         normalMap: p.normalMap,
         normalScale: new THREE.Vector2(0.35, 0.35),
         roughnessMap: p.roughnessMap,
-        roughness: 0.73,
+        roughness: 0.8,
         metalness: 0,
         sheen: 0.22,
         sheenRoughness: 0.65,
         sheenColor: new THREE.Color(0xffffff),
         clearcoat: 0.06,
-        envMapIntensity: 0.62,
+        envMapIntensity: 0.5,
+        emissive: 0xffd4a0,
+        emissiveIntensity: 0.04,
       });
       m.name = `paper-${pal.label}`;
       return m;
@@ -184,13 +186,15 @@ export class Gifts {
         normalMap: s.normalMap,
         normalScale: new THREE.Vector2(0.38, 0.38),
         roughnessMap: s.roughnessMap,
-        roughness: 0.29,
+        roughness: 0.36,
       metalness: pal.label === "emerald" || pal.label === "burgundy" || pal.label === "champagne" || pal.label === "cream" ? 0.14 : 0.08,
         sheen: 0.9,
         sheenRoughness: 0.28,
         sheenColor: new THREE.Color(0xffe4b6),
         side: THREE.DoubleSide,
-        envMapIntensity: 0.85,
+        envMapIntensity: 0.65,
+        emissive: 0xffc680,
+        emissiveIntensity: 0.075,
       });
       m.name = `satin-${pal.label}`;
       return m;
@@ -200,14 +204,16 @@ export class Gifts {
     this.goldMat = new THREE.MeshPhysicalMaterial({
       color: 0xe0b46e,
       metalness: 0.98,
-      roughness: 0.23,
+      roughness: 0.3,
       normalMap: g.normalMap,
       normalScale: new THREE.Vector2(0.28, 0.28),
-      envMapIntensity: 1.25,
+      envMapIntensity: 0.85,
       clearcoat: 0.15,
+      emissive: 0xffc776,
+      emissiveIntensity: 0.08,
     });
     this.goldMat.name = "gold-foil";
-    this.knotMat = new THREE.MeshPhysicalMaterial({ color: 0xe2bd7a, metalness: 0.72, roughness: 0.3, sheen: 0.4, envMapIntensity: 1.0 });
+    this.knotMat = new THREE.MeshPhysicalMaterial({ color: 0xe2bd7a, metalness: 0.72, roughness: 0.36, sheen: 0.35, envMapIntensity: 0.7, emissive: 0xffc776, emissiveIntensity: 0.07 });
     this.knotMat.name = "ribbon-knot";
     this.foilSealGeo = makeFoilSealGeometry();
   }
