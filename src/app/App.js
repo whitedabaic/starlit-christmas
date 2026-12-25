@@ -7,7 +7,7 @@ import {
   wishFor,
 } from "../content.js";
 import { clamp, formatNumber, mulberry32, prefersReducedMotion, TAU } from "../core/utils.js";
-import { QUALITY, QualityPolicy, effectiveDpr, pickStartingTier } from "../core/quality.js";
+import { QUALITY, QualityPolicy, effectiveDpr } from "../core/quality.js";
 import { createSurfaceTextures, makeGlowTexture } from "../render/textures.js";
 import { RenderPipeline } from "../render/RenderPipeline.js";
 import { World, TREE_BASE, snowHeight } from "../world/World.js";
@@ -99,11 +99,11 @@ export class App {
     this.urlParams = params;
     this.forceFallback = params.get("fallback") === "1";
     this.forceReduced = params.get("motion") === "reduce";
-    this.prefQuality = ["auto", "high", "medium", "low"].includes(params.get("quality"))
+    this.prefQuality = ["high", "medium", "low"].includes(params.get("quality"))
       ? params.get("quality")
-      : ["auto", "high", "medium", "low"].includes(storageGet(QUALITY_KEY))
+      : ["high", "medium", "low"].includes(storageGet(QUALITY_KEY))
         ? storageGet(QUALITY_KEY)
-        : "auto";
+        : "high";
     this.prefMotion = ["system", "reduce"].includes(params.get("motion"))
       ? params.get("motion")
       : ["system", "reduce"].includes(storageGet(MOTION_KEY))
@@ -277,9 +277,7 @@ export class App {
       onContextLost: () => this._handleContextLost(),
     });
     this.gpuInfo = this._readGpuInfo();
-    const startTier = this.prefQuality === "auto"
-      ? pickStartingTier({ isMobile: this.isMobile, hardware: this.gpuInfo })
-      : this.prefQuality;
+    const startTier = this.prefQuality;
     this.state.hardware = this.gpuInfo;
     this.state.tier = startTier;
     this.state.dpr = initialDpr;
@@ -316,7 +314,7 @@ export class App {
       },
     });
     this._qualityPolicy = new QualityPolicy(startTier, {
-      auto: this.prefQuality === "auto",
+      auto: false,
       onTier: (tier, info) => this._onAutoTier(tier, info),
       allowUpgrade: !this.isMobile,
     });
@@ -327,7 +325,6 @@ export class App {
     this.world.update(0, 0, this.camera, this.state.dpr);
     this.pipeline.renderer.shadowMap.needsUpdate = true;
     this.pipeline.setFocus(this.rig.target);
-    if (this.prefQuality === "auto" && startTier !== this.initialManualTier) this.pipeline.setTier(startTier);
   }
 
   _readGpuInfo() {
@@ -567,11 +564,7 @@ export class App {
     this.qualityButtons.forEach((b) => b.classList.toggle("is-active", b.dataset.quality === mode));
     this.motionButtons.forEach((b) => b.classList.toggle("is-active", b.dataset.motion === this.prefMotion));
     const tier = QUALITY[this.state.tier];
-    this.dom.qualityBadge.textContent = this.state.isFallback
-      ? "3D 不可用"
-      : mode === "auto"
-        ? `自动 · ${tier?.label || ""}`
-        : `手动 · ${tier?.label || ""}`;
+    this.dom.qualityBadge.textContent = this.state.isFallback ? "3D 不可用" : tier?.label || "";
     this.dom.motionBadge.textContent = this.reduced
       ? this.prefMotion === "system" ? "系统 · 减少" : "减少动态"
       : this.prefMotion === "system" ? "跟随系统" : "正常动态";
@@ -1189,18 +1182,14 @@ export class App {
   }
 
   _setQualityMode(mode, { persist = true } = {}) {
-    if (!["auto", "high", "medium", "low"].includes(mode)) return;
+    if (!["high", "medium", "low"].includes(mode)) return;
     this.prefQuality = mode;
     this.state.qualityMode = mode;
     if (persist && !this._urlOverrides) storageSet(QUALITY_KEY, mode);
     if (!this.state.isFallback && this._qualityPolicy) {
-      if (mode === "auto") {
-        this._qualityPolicy.setAuto(true);
-      } else {
-        this._qualityPolicy.setAuto(false);
-        if (this._qualityPolicy.tier !== mode) this._qualityPolicy.setManual(mode);
-        else this._applyTier(mode, { reason: "manual" });
-      }
+      this._qualityPolicy.setAuto(false);
+      if (this._qualityPolicy.tier !== mode) this._qualityPolicy.setManual(mode);
+      else this._applyTier(mode, { reason: "manual" });
     }
     this._syncSettingsUi();
   }

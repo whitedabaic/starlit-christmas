@@ -482,28 +482,20 @@ async function desktopFlow() {
       assert.equal(now.tree.needles >= 100000, true);
       assert.equal(now.renderer.passes.ao, "low-half-res");
       assert.equal(now.renderer.passes.dof, "off");
-      await domClick(page, '[data-quality="auto"]');
-      now = await state(page);
-      assert.equal(now.quality.auto, true);
-      // Feed the same policy the live loop uses, with two slow windows. This
-      // exercises the real automatic-downgrade callback without depending on
-      // the host GPU being slow at this exact moment.
+      assert.equal(await page.locator('[data-quality="auto"]').count(), 0, "no auto quality option");
+      assert.equal((await state(page)).quality.auto, false);
+      // Even if slow FPS windows arrive, the game must keep the user's chosen
+      // high quality; changing quality is now entirely manual.
       await page.evaluate(() => {
         const app = window.__starlitApp;
         const at = performance.now();
         app._qualityPolicy.pushWindow(24, at + 1000);
         app._qualityPolicy.pushWindow(24, at + 2000);
       });
-      await page.waitForFunction(() => {
-        const x = window.__christmas.getState();
-        return x.renderer.tier === "medium" && x.qualityMode === "auto";
-      }, null, { timeout: 30000 });
+      await page.waitForTimeout(250);
       now = await state(page);
-      assert.equal(now.tier, "medium");
-      assert.equal(now.quality.auto, true);
-      assert.equal(now.tree.needles, 56000);
-      await domClick(page, '[data-quality="high"]');
-      await page.waitForFunction(() => window.__christmas.getState().renderer.tier === "high", null, { timeout: 30000 });
+      assert.equal(now.tier, "high", "slow windows must not change the chosen tier");
+      assert.equal(now.qualityMode, "high");
       await domClick(page, '[data-motion="reduce"]');
       now = await state(page);
       assert.equal(now.reducedMotion, true);
@@ -587,10 +579,11 @@ async function mobileFlows() {
     await page.waitForTimeout(700);
     let s = await state(page);
 
-    await step("mobile portrait: 自动高档、DPR 受限、初始贺卡不溢出", async () => {
+    await step("mobile portrait: 默认高档、不自动更换、初始贺卡不溢出", async () => {
       assert.equal(s.isMobile, true);
       assert.equal(s.tier, "high");
-      assert.equal(s.qualityMode, "auto");
+      assert.equal(s.qualityMode, "high");
+      assert.equal(s.quality.auto, false);
       assert.ok(s.quality.dpr <= 1.5, `mobile dpr cap=${s.quality.dpr}`);
       assert.equal(s.webgl.ok, true);
       assert.equal(s.tree.needles, 105000);
