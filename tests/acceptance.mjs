@@ -122,6 +122,9 @@ async function desktopFlow() {
       assert.equal(s.tree.ornaments, 60);
       assert.ok(s.tree.ornamentInstances >= 50);
       assert.ok(s.tree.crystals >= 10);
+      assert.equal(s.tree.bells, 18);
+      assert.equal(s.tree.snowflakes, 20);
+      assert.equal(s.tree.smallStars, 14);
       assert.equal(s.tree.bulbs, 576);
       assert.equal(s.tree.garlandStrands, 4);
       assert.ok(s.tree.garlandMotes > 500, "gold motes follow every garland");
@@ -435,6 +438,7 @@ async function desktopFlow() {
       assert.equal(fw.backgroundOnly, true);
       assert.ok(fw.backgroundBursts >= 2, "fireworks remain in the distant sky");
       assert.equal(fw.depthTested, true, "the tree can occlude fireworks from behind");
+      assert.ok(fw.types.includes("heart"), "heart-shaped shells are part of the show");
     });
 
     await step("desktop: 设置面板手动切换高/中/低画质并保持交互状态，动态效果可手动减少", async () => {

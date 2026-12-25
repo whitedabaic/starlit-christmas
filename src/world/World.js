@@ -531,12 +531,12 @@ export class World {
     // Emissive materials cannot light their neighbours. A soft additive decal
     // gives the snow this warm practical pool without adding another hard light.
     this.warmPool = new THREE.Mesh(
-      new THREE.PlaneGeometry(16, 14),
+      new THREE.PlaneGeometry(28, 24),
       new THREE.MeshBasicMaterial({
         map: glow,
         color: 0xffb25f,
         transparent: true,
-        opacity: 0.23,
+        opacity: 0.34,
         depthWrite: false,
         blending: THREE.NormalBlending,
         toneMapped: false,
@@ -544,7 +544,7 @@ export class World {
       }),
     );
     this.warmPool.rotation.x = -Math.PI / 2;
-    this.warmPool.position.set(0, snowHeight(0, 0) + 0.05, 0.7);
+    this.warmPool.position.set(0, snowHeight(0, 0) + 0.05, 0.2);
     this.warmPool.renderOrder = 2;
     this.root.add(this.warmPool);
 
@@ -674,7 +674,7 @@ export class World {
     }
     // A soft practical at the foot of the tree makes the snow feel warmed from
     // within the branches, the way a real tree with warm bulbs would feel.
-    L.hearth = new THREE.PointLight(0xffb363, 17, 11, 2);
+    L.hearth = new THREE.PointLight(0xffb363, 22, 15, 2);
     L.hearth.position.set(0.15, 2.05, 0.45);
     L.hearth.castShadow = false;
     this.scene.add(L.hearth);
@@ -726,7 +726,7 @@ export class World {
     this.starMat.uniforms.uOpacity.value = 0.9 * (1 - this.dim * 0.25);
     this.snowMat.envMapIntensity = 0.2 * (1 - this.dim * 0.55);
     this.snowGlints.material.uniforms.uOpacity.value = 0.28 * (1 - this.dim * 0.5);
-    this.warmPool.material.opacity = 0.23 * (1 - this.dim * 0.85);
+    this.warmPool.material.opacity = 0.34 * (1 - this.dim * 0.85);
   }
 
   currentDimFactor(i) {

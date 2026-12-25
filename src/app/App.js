@@ -153,7 +153,7 @@ export class App {
       hardware: null,
       lastTierChange: null,
     };
-    this.introState = { dim: 0, reveal: 1.25, snow: 0.74, dust: 1, starScale: 1.85 };
+    this.introState = { dim: 0, reveal: 1.25, snow: 0.74, dust: 1, starScale: 2.2 };
     this.introTimeline = null;
     this.cardHideTimer = 0;
     this.introSnapTimer = 0;
@@ -634,7 +634,7 @@ export class App {
     tl.to(this.introState, { reveal: 1.25, duration: 2.35, ease: "power2.inOut" }, 0.8);
     tl.to(this.introState, { dust: 1, duration: 1.5, ease: "sine.inOut" }, 0.35);
     tl.to(this.introState, { snow: 0.74, duration: 1.25, ease: "sine.inOut" }, 2.8);
-    tl.to(this.introState, { starScale: 1.85, duration: 1.15, ease: "back.out(1.8)" }, 2.55);
+    tl.to(this.introState, { starScale: 2.2, duration: 1.15, ease: "back.out(1.8)" }, 2.55);
     this._markInteraction();
     this.dom.liveRegion.textContent = "圣诞夜正在亮起。轻触任意处可以跳过开场。";
     return true;
@@ -668,10 +668,10 @@ export class App {
     this._setHeaderInert(false);
     this._setSceneUiInert(false);
     if (skipped) this._clickShieldUntil = performance.now() + 340;
-    this.introState = { dim: 0, reveal: 1.25, snow: 0.74, dust: 1, starScale: 1.85 };
+    this.introState = { dim: 0, reveal: 1.25, snow: 0.74, dust: 1, starScale: 2.2 };
     this.world?.setDim(0);
     this.tree?.setReveal(1.25);
-    this.tree?.starHalo.scale.set(1.85, 1.85, 1);
+    this.tree?.starHalo.scale.set(2.2, 2.2, 1);
     if (this.snowfall) this.snowfall.uniforms.uOpacity.value = 0.74;
     this.stardust?.setPower(1);
     this.pipeline?.setExposure(BASE_EXPOSURE);
@@ -1384,7 +1384,7 @@ export class App {
       !this.state.introActive && !this.state.magicActive && !this.state.closing && !this.state.settingsOpen
     ) {
       this._ambientFireworkTimer += dt;
-      if (this._ambientFireworkTimer >= 12) {
+      if (this._ambientFireworkTimer >= 7.5) {
         this._ambientFireworkTimer = 0;
         this.fireworks.backgroundVolley(this.camera, { shots: 2, big: false });
       }

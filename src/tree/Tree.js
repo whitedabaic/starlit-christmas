@@ -6,7 +6,7 @@ import { snowHeight, TREE_BASE } from "../world/World.js";
 
 const FLOOR_Y = 0.85;
 const TOP_Y = 8.16;
-const STAR_Y = TOP_Y + 0.7;
+const STAR_Y = TOP_Y + 0.55;
 const NEEDLE_CANDIDATES = 132000;
 const TRUNK_TOP = TOP_Y + 0.32;
 const UP = new THREE.Vector3(0, 1, 0);
@@ -24,8 +24,8 @@ export function crownRadius(y) {
  * group 0 is the warm enamel core and group 1 the champagne-gold arms.
  */
 function makeFacetedStarGeometry({
-  outer = 0.66,
-  inner = 0.275,
+  outer = 0.7,
+  inner = 0.292,
   innerScale = 0.62,
   zCenter = 0.155,
   zInner = 0.075,
@@ -93,6 +93,30 @@ function makeSnowflakeGeometry(outer = 0.2, inner = 0.072) {
     bevelSegments: 1,
     bevelSize: 0.004,
     bevelThickness: 0.004,
+    steps: 1,
+    curveSegments: 1,
+  });
+  geo.center();
+  return geo;
+}
+
+function makeHangingStarGeometry(outer = 0.115, inner = 0.047) {
+  const s = new THREE.Shape();
+  for (let i = 0; i < 10; i++) {
+    const a = Math.PI / 2 + (i / 10) * TAU;
+    const r = i % 2 === 0 ? outer : inner;
+    const x = Math.cos(a) * r;
+    const y = Math.sin(a) * r;
+    if (i === 0) s.moveTo(x, y);
+    else s.lineTo(x, y);
+  }
+  s.closePath();
+  const geo = new THREE.ExtrudeGeometry(s, {
+    depth: 0.025,
+    bevelEnabled: true,
+    bevelSegments: 1,
+    bevelSize: 0.006,
+    bevelThickness: 0.006,
     steps: 1,
     curveSegments: 1,
   });
@@ -767,14 +791,14 @@ export class Tree {
       [0.4, -0.32], [0.15, -0.24], [0.07, -0.1],
     ].map(([x, y]) => new THREE.Vector2(x, y));
     const bellGeo = new THREE.LatheGeometry(bellPts, 14);
-    const bellMat = physical({ color: 0xe4b765, metalness: 0.96, roughness: 0.27, envMapIntensity: 1.3, side: THREE.DoubleSide });
+    const bellMat = physical({ color: 0xf3c779, metalness: 0.72, roughness: 0.32, envMapIntensity: 0.7, emissive: 0xffb44d, emissiveIntensity: 0.28, side: THREE.DoubleSide });
     bellMat.name = "bell";
     const bellItems = [];
-    for (let i = 0; i < 9; i++) {
-      const y = 1.55 + (i / 9) * 5.7 + (rng() - 0.5) * 0.2;
+    for (let i = 0; i < 18; i++) {
+      const y = 1.5 + (i / 18) * 5.9 + (rng() - 0.5) * 0.2;
       const theta = i * 2.39996323 + 4.2;
       const r = crownRadius(y) * (0.86 + rng() * 0.07) + 0.06;
-      bellItems.push({ pos: new THREE.Vector3(Math.sin(theta) * r, y, Math.cos(theta) * r), s: 0.19 + rng() * 0.065, rot: rng() * 0.5 - 0.25 });
+      bellItems.push({ pos: new THREE.Vector3(Math.sin(theta) * r, y, Math.cos(theta) * r), s: 0.18 + rng() * 0.06, rot: rng() * 0.5 - 0.25 });
     }
     this.bellMesh = new THREE.InstancedMesh(bellGeo, bellMat, bellItems.length);
     this.bellMesh.name = "brass-bells";
@@ -809,8 +833,8 @@ export class Tree {
       "snowflake",
     );
     const snowflakeItems = [];
-    for (let i = 0; i < 10; i++) {
-      const y = 1.4 + (i / 10) * 6.2 + (rng() - 0.5) * 0.18;
+    for (let i = 0; i < 20; i++) {
+      const y = 1.35 + (i / 20) * 6.25 + (rng() - 0.5) * 0.18;
       const theta = i * 2.39996323 + 5.6;
       const r = crownRadius(y) * (0.92 + rng() * 0.05) + 0.05;
       snowflakeItems.push({
@@ -836,6 +860,47 @@ export class Tree {
     this.solidRoot.add(this.snowflakeMesh);
     this.snowflakeCount = snowflakeItems.length;
     this.magicExtras.push(...snowflakeItems.map((g) => ({ x: g.pos.x, y: g.pos.y, z: g.pos.z, weight: 0.018 })));
+
+    // Small five-point gold stars add warm glints without touching the
+    // deliberately unchanged count of 60 larger baubles.
+    const starOrnamentMat = physical({
+      color: 0xf5c574,
+      metalness: 0.55,
+      roughness: 0.36,
+      envMapIntensity: 0.55,
+      emissive: 0xffb650,
+      emissiveIntensity: 0.45,
+      side: THREE.DoubleSide,
+    });
+    starOrnamentMat.name = "hanging-star";
+    const starItems = [];
+    for (let i = 0; i < 14; i++) {
+      const y = 1.35 + (i / 14) * 6.15 + (rng() - 0.5) * 0.2;
+      const theta = i * 2.39996323 + 3.1;
+      const r = crownRadius(y) * (0.91 + rng() * 0.06) + 0.06;
+      starItems.push({
+        pos: new THREE.Vector3(Math.sin(theta) * r, y, Math.cos(theta) * r),
+        s: 0.85 + rng() * 0.4,
+        ry: rng() * TAU,
+        tilt: (rng() - 0.5) * 0.35,
+      });
+    }
+    this.smallStarMesh = new THREE.InstancedMesh(makeHangingStarGeometry(), starOrnamentMat, starItems.length);
+    this.smallStarMesh.name = "gold-hanging-stars";
+    starItems.forEach((it, i) => {
+      const d = new THREE.Object3D();
+      d.position.copy(it.pos);
+      d.rotation.set(it.tilt, it.ry, 0.15 * Math.sin(i));
+      d.scale.setScalar(it.s);
+      d.updateMatrix();
+      this.smallStarMesh.setMatrixAt(i, d.matrix);
+    });
+    this.smallStarMesh.instanceMatrix.needsUpdate = true;
+    this.smallStarMesh.castShadow = false;
+    this.smallStarMesh.frustumCulled = false;
+    this.solidRoot.add(this.smallStarMesh);
+    this.smallStarCount = starItems.length;
+    this.magicExtras.push(...starItems.map((g) => ({ x: g.pos.x, y: g.pos.y, z: g.pos.z, weight: 0.015 })));
 
     // Small silk bows tucked between the baubles — the same velvet/satin
     // language as the gift ribbons, so the tree reads as one decorated piece.
@@ -1183,7 +1248,7 @@ export class Tree {
         clearcoat: 0.2,
         clearcoatRoughness: 0.24,
         emissive: 0xdb9a45,
-        emissiveIntensity: 0.55,
+        emissiveIntensity: 0.8,
         envMapIntensity: 1.2,
         side: THREE.DoubleSide,
       }),
@@ -1196,7 +1261,7 @@ export class Tree {
         metalness: 0.4,
         roughness: 0.32,
         emissive: 0xffbb5c,
-        emissiveIntensity: 1.5,
+        emissiveIntensity: 2.0,
         envMapIntensity: 0.95,
         side: THREE.DoubleSide,
       }),
@@ -1233,14 +1298,14 @@ export class Tree {
         map: this.glowTexture,
         color: 0xffd18a,
         transparent: true,
-        opacity: 0.2,
+        opacity: 0.28,
         blending: THREE.AdditiveBlending,
         depthWrite: false,
         depthTest: true,
         toneMapped: false,
       }),
     );
-    halo.scale.set(1.85, 1.85, 1);
+    halo.scale.set(2.2, 2.2, 1);
     star.add(halo);
     this.starHalo = halo;
 
@@ -1347,6 +1412,7 @@ export class Tree {
     this.crystalMeshes[1].visible = !cfg.transmission;
     this.bellMesh.count = Math.max(1, Math.floor(this.bellMesh.instanceMatrix.count * cfg.bells));
     this.snowflakeMesh.count = Math.max(2, Math.floor(this.snowflakeCount * Math.min(1, ornFactor + 0.08)));
+    this.smallStarMesh.count = Math.max(3, Math.floor(this.smallStarCount * Math.min(1, ornFactor + 0.05)));
     this.bowMeshes.forEach((m) => (m.count = Math.max(1, Math.floor(m.instanceMatrix.count * Math.min(1, ornFactor + 0.06)))));
     const capFactor = Math.max(ornFactor, 0.5);
     this.capMesh.count = Math.max(1, Math.floor(this.capCount * Math.min(1, capFactor)));
@@ -1428,7 +1494,7 @@ export class Tree {
     }
     this.starMatInner.emissiveIntensity = this.starBaseEmissive.inner * starRise;
     this.starMatOuter.emissiveIntensity = this.starBaseEmissive.outer * starRise;
-    this.starHalo.material.opacity = 0.2 * starRise;
+    this.starHalo.material.opacity = 0.28 * starRise;
     if (this.starLightBase != null) this.starLight.intensity = this.starLightBase * starRise;
     if (t <= 0 || t >= 14.45) {
       this.uniforms.uDissolve.value = 0;
@@ -1437,7 +1503,7 @@ export class Tree {
       this.uniforms.uPower.value = 1;
       this.starMatInner.emissiveIntensity = this.starBaseEmissive.inner;
       this.starMatOuter.emissiveIntensity = this.starBaseEmissive.outer;
-      this.starHalo.material.opacity = 0.2;
+      this.starHalo.material.opacity = 0.28;
       if (this.starLightBase != null) this.starLight.intensity = this.starLightBase;
     }
   }
@@ -1449,7 +1515,7 @@ export class Tree {
   update(time) {
     this._time = time;
     this.uniforms.uTime.value = time;
-    this.starHalo.material.opacity = 0.2 + Math.sin(time * 1.25) * 0.022;
+    this.starHalo.material.opacity = 0.28 + Math.sin(time * 1.25) * 0.028;
     this.starDustMat.uniforms.uTime.value = time;
   }
 
@@ -1512,6 +1578,7 @@ export class Tree {
       crystals: this.crystalMeshes[0].visible ? this.crystalMeshes[0].count : this.crystalMeshes[1].count,
       bells: this.bellMesh.count,
       snowflakes: this.snowflakeMesh.count,
+      smallStars: this.smallStarMesh.count,
       bows: this.bowMeshes.reduce((sum, m) => sum + m.count, 0),
       bulbs: this.bulbCount,
       garlandStrands: this.garlandRanges?.length || 0,
