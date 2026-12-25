@@ -129,7 +129,7 @@ async function desktopFlow() {
       assert.equal(s.tree.miniGifts, 16);
       assert.equal(s.tree.miniLanterns, 12);
       assert.equal(s.tree.ornamentTypes.length, 8);
-      assert.equal(s.world.skyLanterns, 96);
+      assert.equal(s.world.skyLanterns, 144);
       assert.equal(s.world.moonbeam, true);
       assert.equal(s.tree.sway, true);
       const swayDelta = await page.evaluate(async () => {

@@ -534,7 +534,7 @@ export class World {
   }
 
   _buildSkyLanterns() {
-    const count = 96;
+    const count = 144;
     const rng = mulberry32(7718);
     const positions = new Float32Array(count * 3);
     const seeds = new Float32Array(count * 4);
@@ -910,7 +910,7 @@ export class World {
     });
     const glints = tier === "high" ? 900 : tier === "medium" ? 460 : 200;
     this.snowGlints.geometry.setDrawRange(0, glints);
-    this.skyLanterns.geometry.setDrawRange(0, tier === "high" ? 96 : tier === "medium" ? 56 : 28);
+    this.skyLanterns.geometry.setDrawRange(0, tier === "high" ? 144 : tier === "medium" ? 84 : 40);
     this.contactShadow.material.opacity = tier === "low" ? 0.5 : tier === "medium" ? 0.52 : 0.55;
   }
 
