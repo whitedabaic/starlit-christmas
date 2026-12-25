@@ -447,7 +447,6 @@ export class World {
       `,
       transparent: true,
       depthWrite: false,
-      depthTest: true,
       blending: THREE.AdditiveBlending,
       fog: false,
       toneMapped: false,
@@ -534,16 +533,14 @@ export class World {
   }
 
   _buildSkyLanterns() {
-    const count = 144;
+    const count = 84;
     const rng = mulberry32(7718);
     const positions = new Float32Array(count * 3);
     const seeds = new Float32Array(count * 4);
     for (let i = 0; i < count; i++) {
-      const angle = (i / count) * TAU + (rng() - 0.5) * 0.5;
-      const radius = 24 + rng() * 28;
-      positions[i * 3] = Math.cos(angle) * radius;
-      positions[i * 3 + 1] = 11 + rng() * 16;
-      positions[i * 3 + 2] = Math.sin(angle) * radius;
+      positions[i * 3] = -30 + rng() * 38;
+      positions[i * 3 + 1] = 10.5;
+      positions[i * 3 + 2] = -42 - rng() * 40;
       seeds[i * 4] = rng();
       seeds[i * 4 + 1] = rng();
       seeds[i * 4 + 2] = rng();
@@ -557,7 +554,9 @@ export class World {
     this.skyLanternMat = new THREE.ShaderMaterial({
       transparent: true,
       depthWrite: false,
-      depthTest: true,
+      // These are distant lights; mountains and trees must not hide the
+      // whole flight and make the sky look empty.
+      depthTest: false,
       blending: THREE.NormalBlending,
       uniforms: {
         uTime: { value: 0 },
@@ -570,15 +569,14 @@ export class World {
         "attribute vec4 aSeed; varying float vFade;",
         "void main() {",
         "  vec3 p = position;",
-        "  float rise = mod(position.y - 9.0 + uTime * (0.055 + aSeed.z * 0.1), 19.0);",
-        "  p.y = 11.0 + rise + sin(uTime * (0.28 + aSeed.x * 0.2) + aSeed.y * 20.0) * 0.25;",
-        "  p.x += sin(uTime * (0.055 + aSeed.x * 0.04) + aSeed.y * 6.283) * 1.9 + sin(uTime * 0.021 + aSeed.z * 5.0) * 1.3;",
-        "  p.z += cos(uTime * (0.05 + aSeed.w * 0.03) + aSeed.y * 7.0) * 1.3;",
-        "  float fade = smoothstep(0.0, 1.7, rise) * (1.0 - smoothstep(16.5, 19.0, rise));",
-        "  vFade = fade * uOpacity * (0.78 + 0.22 * sin(uTime * (0.45 + aSeed.w * 0.35) + aSeed.x * 30.0));",
+        "  float flight = fract(aSeed.y + uTime * (0.12 + aSeed.x * 0.05));",
+        "  p.x += flight * 22.0;",
+        "  p.y = 11.5 + flight * 12.5;",
+        "  float fade = smoothstep(0.0, 0.12, flight) * (1.0 - smoothstep(0.84, 1.0, flight));",
+        "  vFade = fade * uOpacity * (0.82 + 0.18 * sin(uTime * (0.55 + aSeed.w * 0.4) + aSeed.x * 30.0));",
         "  vec4 mv = modelViewMatrix * vec4(p, 1.0);",
         "  gl_Position = projectionMatrix * mv;",
-        "  gl_PointSize = clamp((0.75 + aSeed.w * 0.55) * uDpr * 2200.0 / max(4.0, -mv.z), 14.0, 120.0);",
+        "  gl_PointSize = clamp((0.55 + aSeed.w * 0.45) * uDpr * 2000.0 / max(4.0, -mv.z), 8.0, 70.0);",
         "}",
       ].join("\n"),
       fragmentShader: [
@@ -632,22 +630,41 @@ export class World {
       this.moonbeamRoot.add(sheet);
     }
     this.root.add(this.moonbeamRoot);
+    this._moonPoolPos = new THREE.Vector3(-5.8, snowHeight(-5.8, 2.8) + 0.15, 2.8);
+    const moonPoolTex = makeGlowTexture(128);
+    this.tempDisposables.push(moonPoolTex);
+    this.moonPoolMat = new THREE.MeshBasicMaterial({
+      map: moonPoolTex,
+      color: 0xb8d4ff,
+      transparent: true,
+      opacity: 0.3,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      toneMapped: false,
+      fog: false,
+    });
+    this.moonPool = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), this.moonPoolMat);
+    this.moonPool.rotation.x = -Math.PI / 2;
+    this.moonPool.position.copy(this._moonPoolPos);
+    this.moonPool.scale.set(14, 9.5, 1);
+    this.moonPool.renderOrder = 2;
+    this.root.add(this.moonPool);
     this._beamUp = new THREE.Vector3(0, 1, 0);
     this._beamStart = new THREE.Vector3();
-    this._beamEnd = new THREE.Vector3(0, 9.15, 0);
+    this._beamEnd = new THREE.Vector3();
     this._beamDir = new THREE.Vector3();
     this._beamMid = new THREE.Vector3();
   }
 
   _updateMoonbeam(camera) {
     this._beamStart.copy(camera.position).addScaledVector(this.moonDirection, 126);
-    this._beamEnd.set(0, 9.15, 0);
+    this._beamEnd.copy(this._moonPoolPos);
     this._beamDir.subVectors(this._beamEnd, this._beamStart);
     const length = this._beamDir.length();
     this._beamMid.addVectors(this._beamStart, this._beamEnd).multiplyScalar(0.5);
     this.moonbeamRoot.position.copy(this._beamMid);
     this.moonbeamRoot.quaternion.setFromUnitVectors(this._beamUp, this._beamDir.normalize());
-    this.moonbeamRoot.scale.set(7.8, length, 7.8);
+    this.moonbeamRoot.scale.set(6.4, length, 6.4);
   }
 
   _buildMountains() {
@@ -910,7 +927,7 @@ export class World {
     });
     const glints = tier === "high" ? 900 : tier === "medium" ? 460 : 200;
     this.snowGlints.geometry.setDrawRange(0, glints);
-    this.skyLanterns.geometry.setDrawRange(0, tier === "high" ? 144 : tier === "medium" ? 84 : 40);
+    this.skyLanterns.geometry.setDrawRange(0, tier === "high" ? 84 : tier === "medium" ? 48 : 24);
     this.contactShadow.material.opacity = tier === "low" ? 0.5 : tier === "medium" ? 0.52 : 0.55;
   }
 
@@ -930,6 +947,7 @@ export class World {
     this.snowGlints.material.uniforms.uOpacity.value = 0.28 * (1 - this.dim * 0.5);
     this.skyLanternMat.uniforms.uOpacity.value = 0.94 * (1 - this.dim * 0.55);
     this.moonbeamMat.uniforms.uOpacity.value = 1 - this.dim * 0.45;
+    this.moonPoolMat.opacity = 0.3 * (1 - this.dim * 0.25);
     this.warmPool.material.opacity = 0.34 * (1 - this.dim * 0.85);
   }
 
@@ -968,6 +986,7 @@ export class World {
       skyLanterns: this.skyLanterns.geometry.drawRange.count,
       skyLanternTotal: this.skyLanternTotal,
       moonbeam: true,
+      moonPool: true,
       environment: "procedural PMREM",
       fog: "FogExp2",
       lights: {

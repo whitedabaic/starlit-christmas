@@ -318,6 +318,7 @@ export class App {
     this._qualityPolicy = new QualityPolicy(startTier, {
       auto: this.prefQuality === "auto",
       onTier: (tier, info) => this._onAutoTier(tier, info),
+      allowUpgrade: !this.isMobile,
     });
     this.stageElsReady = true;
     this._applyTier(startTier, { reason: "startup", silent: true });

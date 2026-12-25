@@ -1225,7 +1225,7 @@ export class Tree {
         void main(){
           vec4 world = modelMatrix * instanceMatrix * vec4(position, 1.0);
           float wave = smoothstep(aHeight - 0.055, aHeight + 0.025, uReveal);
-          float pulse = 0.76 + 0.24 * sin(uTime * 1.25);
+          float pulse = 0.38 + 0.62 * (0.5 + 0.5 * sin(uTime * 1.15));
           float breath = 0.93 + 0.07 * sin(uTime * (1.25 + aSpeed * 1.8) + aPhase * 31.0);
           float subtle = 0.93 + 0.07 * sin(uTime * 5.0 + aPhase * 91.0);
           vTint = aTint * (0.24 + 1.34 * wave * breath * pulse * uPower * subtle);
@@ -1283,7 +1283,7 @@ export class Tree {
           vec4 mv = modelViewMatrix * vec4(position, 1.0);
           gl_Position = projectionMatrix * mv;
           float wave = smoothstep(aHeight - 0.055, aHeight + 0.025, uReveal);
-          float pulse = 0.78 + 0.22 * sin(uTime * 1.25);
+          float pulse = 0.38 + 0.62 * (0.5 + 0.5 * sin(uTime * 1.15));
           float breath = 0.88 + 0.12 * sin(uTime * (1.25 + aSpeed * 1.8) + aPhase * 31.0);
           float on = wave * uPower;
           vTint = aTint * (0.42 + 0.5 * breath * pulse * on);
@@ -1621,7 +1621,7 @@ export class Tree {
 
   static cfgFor(tier) {
     return {
-      needles: tier === "high" ? 118000 : tier === "medium" ? 56000 : 70000,
+      needles: tier === "high" ? 118000 : tier === "medium" ? 56000 : 48000,
       needleCard: tier === "low",
       ornaments: tier === "high" ? 1 : tier === "medium" ? 0.78 : 0.7,
       bells: tier === "high" ? 1 : tier === "medium" ? 0.7 : 0.55,

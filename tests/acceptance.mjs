@@ -47,7 +47,7 @@ function assertDom(condition, message) {
 
 function policyUnitTests() {
   assert.equal(pickStartingTier({ isMobile: false, hardware: { renderer: "NVIDIA RTX" } }), "high");
-  assert.equal(pickStartingTier({ isMobile: true, hardware: { renderer: "Adreno" } }), "medium");
+  assert.equal(pickStartingTier({ isMobile: true, hardware: { renderer: "Adreno" } }), "low");
   assert.equal(pickStartingTier({ isMobile: false, hardware: { renderer: "Google SwiftShader" } }), "low");
   const changes = [];
   const policy = new QualityPolicy("high", { auto: true, onTier: (tier, info) => changes.push([tier, info.reason]) });
@@ -62,6 +62,9 @@ function policyUnitTests() {
   policy.pushWindow(60, 60000);
   assert.equal(policy.tier, "high", "long stable 60fps window upgrades");
   assert.ok(changes.some((c) => c[0] === "medium" && c[1] === "slow"));
+  const phone = new QualityPolicy("low", { auto: true, allowUpgrade: false });
+  for (let i = 0; i < 10; i++) phone.pushWindow(60, 10000 + i * 2000);
+  assert.equal(phone.tier, "low", "phones stay on the smooth default instead of auto-upgrading back into lag");
   const manual = new QualityPolicy("high", { auto: true });
   manual.setAuto(false);
   manual.setManual("low");
@@ -129,8 +132,9 @@ async function desktopFlow() {
       assert.equal(s.tree.miniGifts, 16);
       assert.equal(s.tree.miniLanterns, 12);
       assert.equal(s.tree.ornamentTypes.length, 8);
-      assert.equal(s.world.skyLanterns, 144);
+      assert.equal(s.world.skyLanterns, 84);
       assert.equal(s.world.moonbeam, true);
+      assert.equal(s.world.moonPool, true);
       assert.equal(s.tree.sway, true);
       const swayDelta = await page.evaluate(async () => {
         const t = window.__starlitApp.tree;
@@ -585,14 +589,14 @@ async function mobileFlows() {
     await page.waitForTimeout(700);
     let s = await state(page);
 
-    await step("mobile portrait: 自动中档、DPR 受限、初始贺卡不溢出", async () => {
+    await step("mobile portrait: 自动低档、DPR 受限、初始贺卡不溢出", async () => {
       assert.equal(s.isMobile, true);
-      assert.equal(s.tier, "medium");
+      assert.equal(s.tier, "low");
       assert.equal(s.qualityMode, "auto");
-      assert.ok(s.quality.dpr <= 1.25, `mobile dpr cap=${s.quality.dpr}`);
+      assert.ok(s.quality.dpr <= 1, `mobile dpr cap=${s.quality.dpr}`);
       assert.equal(s.webgl.ok, true);
-      assert.equal(s.tree.needles, 56000);
-      assert.equal(s.renderer.passes.ao, "low-half-res");
+      assert.equal(s.tree.needles, 48000);
+      assert.equal(s.renderer.passes.ao, "off");
       const dims = await page.evaluate(() => {
         const card = document.getElementById("greetingCard").getBoundingClientRect();
         return { w: innerWidth, h: innerHeight, card: { left: card.left, right: card.right, top: card.top, bottom: card.bottom }, scrollW: document.documentElement.scrollWidth };

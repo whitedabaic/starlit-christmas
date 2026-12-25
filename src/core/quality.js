@@ -57,7 +57,7 @@ export const QUALITY = {
   low: {
     key: "low",
     label: "低",
-    needles: 70000,
+    needles: 48000,
     needleCard: true,
     ornaments: 0.7,
     bells: 0.55,
@@ -94,7 +94,7 @@ export function pickStartingTier({ isMobile, hardware }) {
   const software = /swiftshader|llvmpipe|software|basic render/.test(renderer);
   const lowPower = hardware?.deviceMemory && hardware.deviceMemory <= 2;
   if (software || lowPower) return "low";
-  return isMobile ? "medium" : "high";
+  return isMobile ? "low" : "high";
 }
 
 /**
@@ -102,10 +102,11 @@ export function pickStartingTier({ isMobile, hardware }) {
  * warm-up; Node tests feed it synthetic windows. No timers or DOM in here.
  */
 export class QualityPolicy {
-  constructor(startTier = "high", { auto = true, onTier = null } = {}) {
+  constructor(startTier = "high", { auto = true, onTier = null, allowUpgrade = true } = {}) {
     this.tier = startTier;
     this.auto = auto;
     this.onTier = onTier;
+    this.allowUpgrade = allowUpgrade;
     this.slowWindows = 0;
     this.goodWindows = 0;
     this.cooldown = 0;
@@ -154,7 +155,7 @@ export class QualityPolicy {
       this.cooldown = 3; // 6 seconds before another automatic decision
       this.downgradedAt = nowMs;
       this.onTier?.(next, { reason: "slow", fps });
-    } else if (this.goodWindows >= 6 && idx < TIER_ORDER.length - 1 && nowMs - this.downgradedAt > 45000) {
+    } else if (this.allowUpgrade && this.goodWindows >= 6 && idx < TIER_ORDER.length - 1 && nowMs - this.downgradedAt > 45000) {
       const next = TIER_ORDER[idx + 1];
       this.tier = next;
       this.goodWindows = 0;
