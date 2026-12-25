@@ -287,7 +287,7 @@ export class Gifts {
 
         // The warm cavity is visible only when the lid lifts away.
         const interiorMat = new THREE.MeshBasicMaterial({
-          color: new THREE.Color(0xffb05a).multiplyScalar(2.2),
+      color: new THREE.Color(0xffb05a).multiplyScalar(1.15),
           transparent: true,
           opacity: 0,
           blending: THREE.AdditiveBlending,
@@ -366,7 +366,7 @@ export class Gifts {
     const eased = lid * lid * (3 - 2 * lid);
     g.lidGroup.rotation.x = -1.16 * eased;
     g.lidGroup.position.y = g.height + 0.014 + eased * 0.07;
-    g.interiorMat.opacity = glow;
+    g.interiorMat.opacity = glow * 0.8;
     g.interior.visible = glow > 0.002;
     g.group.scale.setScalar(1 + eased * 0.018);
     g.opened = lid > 0.65;
@@ -478,7 +478,7 @@ export class Gifts {
       }
     }
     this.lidDirty = lidDirty;
-    this.light.intensity = maxGlow * 9.5;
+    this.light.intensity = maxGlow * 3.2;
     // Keep this light in the lighting state even at zero intensity. Toggling a
     // light's visible flag changes the shader light count, which would force a
     // full warm-up recompile of every lit material the first time a box opens.

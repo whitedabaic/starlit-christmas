@@ -6,7 +6,7 @@ import { snowHeight, TREE_BASE } from "../world/World.js";
 
 const FLOOR_Y = 0.85;
 const TOP_Y = 8.16;
-const STAR_Y = TOP_Y + 1.24;
+const STAR_Y = TOP_Y + 1.38;
 const NEEDLE_CANDIDATES = 132000;
 const TRUNK_TOP = TOP_Y + 0.32;
 const UP = new THREE.Vector3(0, 1, 0);
@@ -52,7 +52,7 @@ function makeFacetedStarGeometry({
 } = {}) {
   const outline = [];
   for (let k = 0; k < 10; k++) {
-    const a = -Math.PI / 2 + (k / 10) * TAU;
+    const a = Math.PI / 2 + (k / 10) * TAU;
     const r = k % 2 === 0 ? outer : inner;
     outline.push({
       ox: Math.cos(a) * r,
@@ -101,12 +101,12 @@ function makeStarCoilGeometry() {
     const t = i / 64;
     const angle = t * TAU * 2.55 + 0.3;
     const radius = 0.064 * (1 - 0.32 * t);
-    pts.push(new THREE.Vector3(Math.cos(angle) * radius, -0.97 + t * 0.27, Math.sin(angle) * radius));
+    pts.push(new THREE.Vector3(Math.cos(angle) * radius, -1.05 + t * 0.34, Math.sin(angle) * radius));
   }
   return new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 56, 0.014, 5, false);
 }
 
-function makeSnowflakeGeometry(outer = 0.14, inner = 0.052) {
+function makeSnowflakeGeometry(outer = 0.2, inner = 0.072) {
   const s = new THREE.Shape();
   for (let i = 0; i < 12; i++) {
     const a = -Math.PI / 2 + (i / 12) * TAU;
@@ -517,15 +517,15 @@ export class Tree {
     this.solidRoot.add(this.stemMesh);
 
     // --- Natural snow caps ------------------------------------------------
-    const snowData = this._makeSnowClumps(branches, 310);
+    const snowData = this._makeSnowClumps(branches, 540);
     const snowMat = patchTreeMaterial(
       new THREE.MeshStandardMaterial({
-        color: 0xe2eaed,
-        roughness: 0.75,
+        color: 0xd6e3e8,
+        roughness: 0.84,
         metalness: 0,
         normalMap: this.textures.snow.normalMap,
-        normalScale: new THREE.Vector2(0.45, 0.45),
-        envMapIntensity: 0.52,
+        normalScale: new THREE.Vector2(0.32, 0.32),
+        envMapIntensity: 0.36,
       }),
       this.uniforms,
       "clump",
@@ -536,7 +536,8 @@ export class Tree {
     snowData.forEach((s, i) => {
       const d = new THREE.Object3D();
       d.position.copy(s.pos);
-      d.rotation.set(s.rx, s.ry, s.rz);
+      d.quaternion.copy(s.q);
+      d.rotateX(s.roll);
       d.scale.set(s.sx, s.sy, s.sz);
       d.updateMatrix();
       this.snowMesh.setMatrixAt(i, d.matrix);
@@ -562,7 +563,7 @@ export class Tree {
 
   _makeSnowClumps(branches, count) {
     const rng = mulberry32(0x5f10cafe);
-    const candidates = branches.filter((b) => b.level >= 2 && b.length > 0.2);
+    const candidates = branches.filter((b) => b.level >= 1 && b.length > 0.22);
     const out = [];
     for (let i = 0; i < count; i++) {
       let tries = 0;
@@ -573,21 +574,23 @@ export class Tree {
         chosen = evalBranch(branch, 0.16 + rng() * 0.72);
         tries++;
       } while (chosen.tangent.y < -0.7 && tries < 8);
-      const u = clamp(0.16 + rng() * 0.72, 0, 1);
-      const scaleByLen = clamp(branch.length * 0.44, 0.085, 0.3);
-      const pos = chosen.p.clone();
-      pos.y += 0.035 + branch.r0 * 0.25 + rng() * 0.035;
-      const q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(1, 0, 0), chosen.tangent);
-      const e = new THREE.Euler().setFromQuaternion(q);
+      // Keep local Y pointing roughly to the sky so the flattened pillows
+      // rest on top of the bough rather than sticking out at random angles.
+      const xAxis = chosen.tangent.clone().normalize();
+      const zAxis = new THREE.Vector3().crossVectors(xAxis, UP);
+      if (zAxis.lengthSq() < 0.004) zAxis.set(1, 0, 0);
+      zAxis.normalize();
+      const yAxis = new THREE.Vector3().crossVectors(zAxis, xAxis).normalize();
+      const q = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(xAxis, yAxis, zAxis));
+      const scaleByLen = clamp(branch.length * 0.4, 0.075, 0.23);
+      const pos = chosen.p.clone().addScaledVector(yAxis, branch.r0 * 0.55 + 0.018 + rng() * 0.018);
       out.push({
         pos,
-        rx: (rng() - 0.5) * 0.2,
-        ry: e.y + (rng() - 0.5) * 0.35,
-        rz: e.z + (rng() - 0.5) * 0.2,
-        sx: scaleByLen * (0.7 + rng() * 0.5),
-        sy: 0.045 + rng() * 0.04 + branch.r0 * 0.2,
-        sz: scaleByLen * (0.45 + rng() * 0.4),
-        u,
+        q,
+        roll: (rng() - 0.5) * 0.32,
+        sx: scaleByLen * (0.68 + rng() * 0.42),
+        sy: 0.065 + rng() * 0.05 + branch.r0 * 0.22,
+        sz: scaleByLen * (0.5 + rng() * 0.35),
       });
     }
     return out;
@@ -782,7 +785,7 @@ export class Tree {
       const y = 1.55 + (i / 9) * 5.7 + (rng() - 0.5) * 0.2;
       const theta = i * 2.39996323 + 4.2;
       const r = crownRadius(y) * (0.86 + rng() * 0.07) + 0.06;
-      bellItems.push({ pos: new THREE.Vector3(Math.sin(theta) * r, y, Math.cos(theta) * r), s: 0.13 + rng() * 0.045, rot: rng() * 0.5 - 0.25 });
+      bellItems.push({ pos: new THREE.Vector3(Math.sin(theta) * r, y, Math.cos(theta) * r), s: 0.19 + rng() * 0.065, rot: rng() * 0.5 - 0.25 });
     }
     this.bellMesh = new THREE.InstancedMesh(bellGeo, bellMat, bellItems.length);
     this.bellMesh.name = "brass-bells";
@@ -821,7 +824,7 @@ export class Tree {
       const r = crownRadius(y) * (0.92 + rng() * 0.05) + 0.05;
       snowflakeItems.push({
         pos: new THREE.Vector3(Math.sin(theta) * r, y, Math.cos(theta) * r),
-        s: 0.78 + rng() * 0.34,
+        s: 1.0 + rng() * 0.45,
         ry: rng() * TAU,
         tilt: (rng() - 0.5) * 0.5,
       });
@@ -968,7 +971,7 @@ export class Tree {
     this.garlandRanges = garlandRanges;
 
     const bulbGeo = new THREE.SphereGeometry(1, 9, 6);
-    bulbGeo.scale(0.022, 0.028, 0.022);
+    bulbGeo.scale(0.034, 0.042, 0.034);
     this.bulbGeo = bulbGeo;
     this.bulbMat = new THREE.ShaderMaterial({
       uniforms: {
@@ -1045,7 +1048,7 @@ export class Tree {
           vTint = aTint * (0.42 + 0.5 * breath * on);
           vAlpha = on * (0.14 + 0.18 * breath);
           vGlint = step(0.84, fract(aPhase * 13.7));
-          gl_PointSize = clamp((0.28 + aPhase * 0.18) * uDpr * 185.0 / max(1.0, -mv.z), 1.0, 28.0);
+          gl_PointSize = clamp((0.34 + aPhase * 0.2) * uDpr * 195.0 / max(1.0, -mv.z), 1.0, 31.0);
         }
       `,
       fragmentShader: `
@@ -1206,6 +1209,16 @@ export class Tree {
     );
     this.starMatInner = starMatInner;
     const starGeo = makeFacetedStarGeometry();
+    {
+      const pos = starGeo.getAttribute("position");
+      this.starTopPointUp = false;
+      for (let i = 0; i < pos.count; i++) {
+        if (Math.abs(pos.getX(i)) < 1e-4 && pos.getY(i) > 0.6) {
+          this.starTopPointUp = true;
+          break;
+        }
+      }
+    }
     const star = new THREE.Group();
     star.name = "faceted-star-topper";
     star.position.set(0, STAR_Y, 0);
@@ -1367,7 +1380,7 @@ export class Tree {
     return {
       needles: tier === "high" ? 118000 : tier === "medium" ? 56000 : 70000,
       needleCard: tier === "low",
-      snowClumps: tier === "high" ? 260 : tier === "medium" ? 180 : 150,
+      snowClumps: tier === "high" ? 460 : tier === "medium" ? 320 : 220,
       ornaments: tier === "high" ? 1 : tier === "medium" ? 0.78 : 0.7,
       bells: tier === "high" ? 1 : tier === "medium" ? 0.7 : 0.55,
       transmission: tier === "high",
@@ -1499,6 +1512,7 @@ export class Tree {
       star: {
         position: [0, TREE_BASE + STAR_Y, 0],
         faceted: true,
+        topPointUp: this.starTopPointUp,
         solid3d: true,
         crossed3d: false,
         dust: this.starDust.geometry.drawRange.count,

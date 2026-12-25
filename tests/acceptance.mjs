@@ -117,7 +117,7 @@ async function desktopFlow() {
       assert.ok(s.tree.branches > 800, `branches=${s.tree.branches}`);
       assert.equal(s.tree.branchLevels, 4);
       assert.ok(s.tree.branchStemSegments > 0 && s.tree.branchStemSegments < 100, "only the trunk is exposed; branch stems are a hidden lattice");
-      assert.ok(s.tree.snowClumps > 150);
+      assert.equal(s.tree.snowClumps, 460);
       assert.equal(s.tree.ornaments, 60);
       assert.ok(s.tree.ornamentInstances >= 50);
       assert.ok(s.tree.crystals >= 10);
@@ -129,6 +129,7 @@ async function desktopFlow() {
       assert.equal(s.tree.star.faceted, true);
       assert.equal(s.tree.star.solid3d, true);
       assert.equal(s.tree.star.crossed3d, false);
+      assert.equal(s.tree.star.topPointUp, true);
       assert.equal(s.tree.star.dust, 48);
       assert.equal(s.world.snowMesh, true);
       assert.ok(s.world.terrainTriangles > 30000);
