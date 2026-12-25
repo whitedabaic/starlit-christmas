@@ -23,7 +23,7 @@ import { MusicBox } from "../audio/MusicBox.js";
 import { FallbackSnow } from "../fallback/FallbackSnow.js";
 
 const INTRO_DURATION = 4400;
-const BASE_EXPOSURE = 1.02;
+const BASE_EXPOSURE = 1.12;
 const QUALITY_KEY = "starlit.quality.v2";
 const MOTION_KEY = "starlit.motion.v2";
 
@@ -156,7 +156,7 @@ export class App {
       hardware: null,
       lastTierChange: null,
     };
-    this.introState = { dim: 0, reveal: 1.25, snow: 0.74, dust: 1, starScale: 3 };
+    this.introState = { dim: 0, reveal: 1.25, snow: 0.74, dust: 1, starScale: 2.7 };
     this.introTimeline = null;
     this.cardHideTimer = 0;
     this.introSnapTimer = 0;
@@ -647,7 +647,7 @@ export class App {
     tl.to(this.introState, { reveal: 1.25, duration: 2.35, ease: "power2.inOut" }, 0.8);
     tl.to(this.introState, { dust: 1, duration: 1.5, ease: "sine.inOut" }, 0.35);
     tl.to(this.introState, { snow: 0.74, duration: 1.25, ease: "sine.inOut" }, 2.8);
-    tl.to(this.introState, { starScale: 3, duration: 1.15, ease: "back.out(1.8)" }, 2.55);
+    tl.to(this.introState, { starScale: 2.7, duration: 1.15, ease: "back.out(1.8)" }, 2.55);
     this._markInteraction();
     this.dom.liveRegion.textContent = "圣诞夜正在亮起。轻触任意处可以跳过开场。";
     return true;
@@ -681,10 +681,10 @@ export class App {
     this._setHeaderInert(false);
     this._setSceneUiInert(false);
     if (skipped) this._clickShieldUntil = performance.now() + 340;
-    this.introState = { dim: 0, reveal: 1.25, snow: 0.74, dust: 1, starScale: 3 };
+    this.introState = { dim: 0, reveal: 1.25, snow: 0.74, dust: 1, starScale: 2.7 };
     this.world?.setDim(0);
     this.tree?.setReveal(1.25);
-    this.tree?.starHalo.scale.set(3, 3, 1);
+    this.tree?.starHalo.scale.set(2.7, 2.7, 1);
     if (this.snowfall) this.snowfall.uniforms.uOpacity.value = 0.74;
     this.stardust?.setPower(1);
     this.pipeline?.setExposure(BASE_EXPOSURE);
@@ -869,7 +869,7 @@ export class App {
     if (!this.gifts || !this.giftDust) return;
     this.scene.updateMatrixWorld(true);
     const pos = this.gifts.getGiftWorld(index);
-    this.giftDust.burst(pos, 58);
+    this.giftDust.burst(pos, 66);
   }
 
   _openGift(index) {

@@ -118,10 +118,11 @@ function makeFoilSealGeometry() {
 }
 
 const PALETTES = [
-  { paper: 0x0b382e, ribbon: 0xd9b777, ink: 0x061b17, label: "emerald" },
-  { paper: 0x162b4e, ribbon: 0xe1c18a, ink: 0x081324, label: "midnight" },
-  { paper: 0x511b25, ribbon: 0xd7b16e, ink: 0x230b10, label: "burgundy" },
-  { paper: 0xd7c7ab, ribbon: 0x5e1c27, ink: 0x4b3e2e, label: "ivory" },
+  { paper: 0x144a3b, ribbon: 0xe9cf92, ink: 0x07231c, label: "emerald" },
+  { paper: 0x23436e, ribbon: 0xf0d9a6, ink: 0x0a1628, label: "midnight" },
+  { paper: 0x6f2432, ribbon: 0xe9c98f, ink: 0x2a0c12, label: "burgundy" },
+  { paper: 0xd8bd8a, ribbon: 0x5e1e29, ink: 0x4b3e2e, label: "champagne" },
+  { paper: 0xede0c6, ribbon: 0x1c5a43, ink: 0x4b3e2e, label: "cream" },
 ];
 
 export class Gifts {
@@ -139,7 +140,7 @@ export class Gifts {
     this.lidDirty = false;
     this._tmp = new THREE.Vector3();
 
-    this.light = new THREE.PointLight(0xffc174, 0, 4.0, 2);
+    this.light = new THREE.PointLight(0xffc98a, 0, 4.6, 2);
     this.light.position.set(0, 2, 5);
     this.light.castShadow = false;
     this.root.add(this.light);
@@ -184,7 +185,7 @@ export class Gifts {
         normalScale: new THREE.Vector2(0.38, 0.38),
         roughnessMap: s.roughnessMap,
         roughness: 0.29,
-        metalness: pal.label === "emerald" || pal.label === "burgundy" ? 0.18 : 0.08,
+      metalness: pal.label === "emerald" || pal.label === "burgundy" || pal.label === "champagne" || pal.label === "cream" ? 0.14 : 0.08,
         sheen: 0.9,
         sheenRoughness: 0.28,
         sheenColor: new THREE.Color(0xffe4b6),
@@ -197,7 +198,7 @@ export class Gifts {
     const g = this.textures.gold;
     g.normalMap.repeat.set(3, 3);
     this.goldMat = new THREE.MeshPhysicalMaterial({
-      color: 0xd6ad67,
+      color: 0xe0b46e,
       metalness: 0.98,
       roughness: 0.23,
       normalMap: g.normalMap,
@@ -213,12 +214,12 @@ export class Gifts {
 
   _buildGifts() {
     const rng = mulberry32(0x61f75a12);
-    const angleStart = 0.68;
+    const angleStart = 0.62;
     const slots = [
-      [-0.46, 0.31],
-      [0.45, 0.36],
-      [-0.31, -0.3],
-      [0.47, -0.27],
+      [-0.52, 0.34],
+      [0.52, 0.38],
+      [-0.34, -0.34],
+      [0.52, -0.3],
     ];
     const snowMat = new THREE.MeshStandardMaterial({ map: this.textures.snow.map, normalMap: this.textures.snow.normalMap, roughness: 0.95 });
     snowMat.map.repeat.set(0.6, 0.6);
@@ -227,7 +228,7 @@ export class Gifts {
       map: this.glowTexture,
       color: 0x010609,
       transparent: true,
-      opacity: 0.54,
+      opacity: 0.46,
       depthWrite: false,
       toneMapped: false,
       fog: false,
@@ -243,12 +244,12 @@ export class Gifts {
       const tangent = new THREE.Vector3(Math.cos(angle), 0, -Math.sin(angle));
       for (let k = 0; k < 4; k++) {
         const index = c * 4 + k;
-        const w = 0.6 + rng() * 0.31;
-        const h = 0.4 + rng() * 0.34;
-        const d = 0.55 + rng() * 0.3;
+        const w = 0.64 + rng() * 0.32;
+        const h = 0.46 + rng() * 0.38;
+        const d = 0.6 + rng() * 0.32;
         const offT = slots[k][0] + (rng() - 0.5) * 0.08;
         const offR = slots[k][1] + (rng() - 0.5) * 0.08;
-        const centerR = 5.15 + c * 0.05 + (k % 2) * 0.06;
+        const centerR = 4.42 + c * 0.04 + (k % 2) * 0.06;
         const x = radial.x * (centerR + offR) + tangent.x * offT;
         const z = radial.z * (centerR + offR) + tangent.z * offT;
         const baseY = snowHeight(x, z) - 0.025;
@@ -258,7 +259,7 @@ export class Gifts {
         group.rotation.y = angle + (rng() - 0.5) * 0.22;
         this.root.add(group);
 
-        const palette = index % 4;
+        const palette = index % 5;
         const paperMat = this.paperMats[palette];
         const ribbonMat = this.ribbonMats[palette];
         const bodyGeo = new RoundedBoxGeometry(w, h, d, 4, Math.min(0.035, w * 0.055));
@@ -321,10 +322,10 @@ export class Gifts {
         // A small embossed gold-foil star pressed into the lid paper. The
         // hammered normal map is the same local texture used by the knot metal.
         const foilSeal = new THREE.Mesh(this.foilSealGeo, this.goldMat);
-        foilSeal.position.set(-w * 0.255, 0.132, d * 0.25);
+        foilSeal.position.set(-w * 0.27, 0.132, d * 0.26);
         foilSeal.rotation.x = -Math.PI / 2;
         foilSeal.rotation.z = (rng() - 0.5) * 0.6;
-        foilSeal.scale.setScalar(0.8 + rng() * 0.26);
+        foilSeal.scale.setScalar(1.05 + rng() * 0.34);
         lidGroup.add(foilSeal);
 
         const proxy = new THREE.Mesh(new THREE.BoxGeometry(w + 0.08, h + 0.37, d + 0.1), invisibleMat());
@@ -484,7 +485,7 @@ export class Gifts {
       }
     }
     this.lidDirty = lidDirty;
-    this.light.intensity = maxGlow * 7.8;
+    this.light.intensity = maxGlow * 9.5;
     // Keep this light in the lighting state even at zero intensity. Toggling a
     // light's visible flag changes the shader light count, which would force a
     // full warm-up recompile of every lit material the first time a box opens.

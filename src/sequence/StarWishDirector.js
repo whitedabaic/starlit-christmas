@@ -2,7 +2,7 @@ import gsap from "gsap";
 import { clamp, smoothstep } from "../core/utils.js";
 
 export const WISH_DURATION = 14.5;
-const BASE_EXPOSURE = 1.02;
+const BASE_EXPOSURE = 1.12;
 
 /**
  * Five-act star wish. One paused-free GSAP master timeline owns every clock in

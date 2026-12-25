@@ -27,9 +27,9 @@ function makeMountainRing({ radius, width, minH, maxH, seed, rows = 9, segments 
   const colors = [];
   const indices = [];
   const profile = [0.08, 0.33, 0.66, 0.93, 1.0, 0.82, 0.56, 0.29, 0.05];
-  const low = new THREE.Color(0x07131e);
-  const high = new THREE.Color(0x4d6276);
-  const blue = new THREE.Color(0x13283b);
+  const low = new THREE.Color(0x0a1c2a);
+  const high = new THREE.Color(0x71879c);
+  const blue = new THREE.Color(0x223c52);
   for (let i = 0; i <= segments; i++) {
     const theta = (i / segments) * TAU;
     const cx = Math.cos(theta);
@@ -43,7 +43,7 @@ function makeMountainRing({ radius, width, minH, maxH, seed, rows = 9, segments 
       const y = -5.5 + peak * profile[j] + ridgeNoise * profile[j];
       positions.push(cx * rr, y, sz * rr);
       const snow = smoothstep(0.38, 0.8, profile[j] + (hash2(i, j, seed + 51) - 0.5) * 0.18);
-      const c = low.clone().lerp(blue, smoothstep(0.05, 0.5, profile[j])).lerp(high, snow * 0.74).multiplyScalar(0.78);
+      const c = low.clone().lerp(blue, smoothstep(0.05, 0.5, profile[j])).lerp(high, snow * 0.85).multiplyScalar(0.9);
       colors.push(c.r, c.g, c.b);
     }
   }
@@ -81,9 +81,9 @@ function pineGeometry(seed, detailed = false) {
   const rng = mulberry32(seed);
   const positions = [];
   const colors = [];
-  const dark = new THREE.Color(0x0b2a27);
-  const mid = new THREE.Color(0x184438);
-  const snow = new THREE.Color(0x8da6b0);
+  const dark = new THREE.Color(0x10322d);
+  const mid = new THREE.Color(0x1c4c3c);
+  const snow = new THREE.Color(0xa9c0c9);
   const push = (x, y, z, c) => {
     positions.push(x, y, z);
     colors.push(c.r, c.g, c.b);
@@ -129,7 +129,7 @@ function pineGeometry(seed, detailed = false) {
       const rightMid = [dx * len * 0.52 - sx * spread * 0.76, centerY - droop * 0.15 + 0.012, dz * len * 0.52 - sz * spread * 0.76];
       const tip = [tipX, tipY, tipZ];
       const cA = mid.clone().lerp(dark, rng() * 0.45);
-      const cB = cA.clone().lerp(snow, 0.34 + rng() * 0.24);
+      const cB = cA.clone().lerp(snow, 0.42 + rng() * 0.26);
       // Under side (dark), upper side (lighter/powdered).
       const tri = (p, q, r, col) => {
         push(p[0], p[1], p[2], col);
@@ -139,14 +139,14 @@ function pineGeometry(seed, detailed = false) {
       tri(leftBase, leftMid, rightBase, cA);
       tri(rightBase, leftMid, rightMid, cA);
       tri(leftMid, tip, rightMid, cA.clone().lerp(dark, 0.2));
-      const powder = snow.clone().lerp(new THREE.Color(0xc8d5da), rng() * 0.4).multiplyScalar(0.82);
+      const powder = snow.clone().lerp(new THREE.Color(0xd5e2e7), rng() * 0.4).multiplyScalar(0.95);
       tri(leftBase, rightBase, leftMid, cB);
       tri(rightBase, rightMid, leftMid, cB);
       tri(leftMid, rightMid, tip, powder);
     }
   }
   // Pointed snow-dusted crown.
-  push(0, 1.0, 0, new THREE.Color(0xb9cbd0));
+  push(0, 1.0, 0, new THREE.Color(0xc7dbe0));
   for (let s = 0; s < 5; s++) {
     const a = (s / 5) * TAU;
     const b = ((s + 1) / 5) * TAU;
@@ -177,7 +177,7 @@ function makeSnowGlints(count) {
   geo.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
   geo.setAttribute("aSeed", new THREE.Float32BufferAttribute(seeds, 1));
   const mat = new THREE.ShaderMaterial({
-    uniforms: { uTime: { value: 0 }, uDpr: { value: 1 }, uOpacity: { value: 0.68 } },
+    uniforms: { uTime: { value: 0 }, uDpr: { value: 1 }, uOpacity: { value: 0.55 } },
     vertexShader: [
       "uniform float uTime; uniform float uDpr; attribute float aSeed; varying float vGlint;",
       "void main(){",
@@ -221,12 +221,12 @@ function buildProceduralEnvironment(renderer) {
     items.push({ geo: mesh.geometry, mat });
   };
   // Cool night sky and snow bounce, with two warm practical pools.
-  panel(24, 16, [0, 18, 2], null, 0x355681, 1.7);
-  panel(5, 12, [-12, 5, 5], null, 0x466a9c, 2.6);
-  panel(4, 9, [13, 5, 3], null, 0x243e60, 1.6);
-  panel(3, 4, [7, 5, 8], null, 0xffb35b, 4.4);
-  panel(2, 3, [-6, 3, 7], null, 0xffcf8c, 2.4);
-  panel(22, 18, [0, -8, 0], null, 0x2c3a4d, 0.8);
+  panel(24, 16, [0, 18, 2], null, 0x3d6597, 2.2);
+  panel(5, 12, [-12, 5, 5], null, 0x5d87b8, 3.0);
+  panel(4, 9, [13, 5, 3], null, 0x33547a, 1.8);
+  panel(3, 4, [7, 5, 8], null, 0xffbb64, 6.2);
+  panel(2, 3, [-6, 3, 7], null, 0xffd79a, 3.2);
+  panel(22, 18, [0, -8, 0], null, 0x3c4e63, 1.1);
   const pmrem = new THREE.PMREMGenerator(renderer);
   const rt = pmrem.fromScene(envScene, 0.06, 0.1, 80);
   for (const item of items) {
@@ -250,7 +250,7 @@ export class World {
     this.dim = 0;
     this.tempDisposables = [];
 
-    this.scene.fog = new THREE.FogExp2(0x081725, 0.0082);
+    this.scene.fog = new THREE.FogExp2(0x10242f, 0.0075);
     this.scene.background = new THREE.Color(0x030811);
 
     this._buildEnvironment();
@@ -265,8 +265,8 @@ export class World {
   _buildEnvironment() {
     this.envRT = buildProceduralEnvironment(this.renderer);
     this.scene.environment = this.envRT.texture;
-    this.scene.environmentIntensity = 0.42;
-    this.envBase = 0.42;
+    this.scene.environmentIntensity = 0.56;
+    this.envBase = 0.56;
   }
 
   _buildSky() {
@@ -281,8 +281,8 @@ export class World {
       uniforms: {
         uTime: { value: 0 },
         uDim: { value: 1 },
-        uTop: { value: new THREE.Color(0x01040c) },
-        uHorizon: { value: new THREE.Color(0x081927) },
+        uTop: { value: new THREE.Color(0x02070e) },
+        uHorizon: { value: new THREE.Color(0x0d2434) },
       },
       vertexShader: [
         "varying vec3 vDir;",
@@ -303,7 +303,7 @@ export class World {
           float az = atan(d.x, -d.z);
           vec3 col = mix(uHorizon, uTop, smoothstep(-0.08, 0.78, elev));
           // Soft blue-green light at the horizon, always kept below the tree's luminance.
-          col += vec3(0.025, 0.065, 0.10) * exp(-abs(elev) * 15.0);
+          col += vec3(0.03, 0.075, 0.115) * exp(-abs(elev) * 15.0);
           col += vec3(0.028, 0.055, 0.085) * exp(-abs(elev + 0.02) * 38.0) * (0.6 + 0.4 * sin(az * 2.0 + 0.8));
           // Faint two-lobed aurora curtain.
           float center = 0.155 + 0.035 * sin(az * 2.1 + uTime * 0.018) + 0.02 * sin(az * 5.0 - uTime * 0.027);
@@ -312,8 +312,8 @@ export class World {
           float fine = 0.55 + 0.45 * sin(az * 51.0 + sin(az * 8.0 + uTime * 0.04) * 2.0);
           float lobes = 0.35 + 0.65 * smoothstep(-0.2, 0.65, cos(az * 1.5 - 0.35));
           float aurora = band * rays * mix(0.45, 1.0, fine) * lobes * (0.45 + 0.55 * fbm(vec2(az * 4.0, elev * 18.0 + uTime * 0.025)));
-          vec3 auroraCol = mix(vec3(0.05, 0.34, 0.31), vec3(0.2, 0.16, 0.44), smoothstep(0.09, 0.3, elev));
-          col += auroraCol * aurora * 0.105;
+          vec3 auroraCol = mix(vec3(0.06, 0.34, 0.38), vec3(0.22, 0.24, 0.52), smoothstep(0.09, 0.3, elev));
+          col += auroraCol * aurora * 0.12;
           // A barely-there galaxy band and dust.
           float bandDir = exp(-pow((d.y * 0.78 + d.x * 0.28 - 0.16) / 0.16, 2.0));
           float dust = fbm(d.xz * 8.0 + d.y * 5.0 + 20.0);
@@ -465,11 +465,11 @@ export class World {
       pos.setY(i, y);
       const r = Math.hypot(x, z);
       const n = fbm2(x * 0.55 + 2.0, z * 0.55 - 5.0, 3, 41);
-      const hollow = smoothstep(0.8, 4.0, r) * 0.16;
-      const shade = Math.max(0.34, 0.61 + 0.29 * n - hollow + 0.055 * Math.sin(x * 0.33 + z * 0.21));
-      colors[i * 3] = shade * 0.86;
+      const hollow = smoothstep(0.8, 4.6, r) * 0.1;
+      const shade = Math.max(0.4, 0.7 + 0.3 * n - hollow + 0.04 * Math.sin(x * 0.33 + z * 0.21));
+      colors[i * 3] = shade * 0.88;
       colors[i * 3 + 1] = shade * 0.94;
-      colors[i * 3 + 2] = shade * 1.045;
+      colors[i * 3 + 2] = shade * 1.03;
     }
     geo.setAttribute("color", new THREE.BufferAttribute(colors, 3));
     geo.computeVertexNormals();
@@ -481,13 +481,13 @@ export class World {
     const mat = new THREE.MeshStandardMaterial({
       map: t.map,
       normalMap: t.normalMap,
-      normalScale: new THREE.Vector2(1.05, 1.05),
+      normalScale: new THREE.Vector2(0.9, 0.9),
       roughnessMap: t.roughnessMap,
-      roughness: 0.88,
+      roughness: 0.8,
       metalness: 0,
       vertexColors: true,
-      color: 0x8fa5b9,
-      envMapIntensity: 0.28,
+      color: 0xb7c8d9,
+      envMapIntensity: 0.42,
     });
     const mesh = new THREE.Mesh(geo, mat);
     mesh.name = "snow-field";
@@ -519,6 +519,32 @@ export class World {
     this.contactShadow = contact;
     this.contactMat = shadowMat;
 
+    // Low ground mist: a few large, almost-invisible bands at the forest's
+    // feet give the middle distance an airy separation from the clear snow.
+    this.mistSprites = [];
+    for (let i = 0; i < 8; i++) {
+      const angle = (i / 8) * TAU + 0.24;
+      const radius = 46 + (i % 3) * 9 + Math.sin(i * 3.7) * 4;
+      const mist = new THREE.Sprite(
+        new THREE.SpriteMaterial({
+          map: glow,
+          color: 0xc3d9e6,
+          transparent: true,
+          opacity: 0.05 + (i % 3) * 0.015,
+          blending: THREE.NormalBlending,
+          depthWrite: false,
+          depthTest: true,
+          fog: false,
+          toneMapped: false,
+        }),
+      );
+      mist.position.set(Math.cos(angle) * radius, 3.2 + ((i * 53) % 17) * 0.06, Math.sin(angle) * radius);
+      mist.scale.set(30 + (i % 3) * 9, 8 + (i % 2) * 3.5, 1);
+      mist.renderOrder = 0;
+      this.mistSprites.push(mist);
+      this.root.add(mist);
+    }
+
     this.snowGlints = makeSnowGlints(900);
     this.root.add(this.snowGlints);
   }
@@ -533,7 +559,7 @@ export class World {
       { seed: 44, detailed: true },
     ];
     const geos = specs.map((s) => pineGeometry(s.seed, s.detailed));
-    const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, metalness: 0, flatShading: true, envMapIntensity: 0.25 });
+    const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, metalness: 0, flatShading: true, envMapIntensity: 0.3 });
     const buckets = [[], [], []];
     const count = 100;
     for (let i = 0; i < count; i++) {
@@ -549,14 +575,21 @@ export class World {
       holder.scale.set(scale * height, height, scale * height);
       holder.updateMatrix();
       const bucket = rng() < 0.26 ? 2 : Math.floor(rng() * 2);
-      buckets[bucket].push(holder.matrix.clone());
+      // Aerial perspective: farther pines fade toward the moonlit haze colour.
+      const haze = smoothstep(38, 74, r);
+      const tint = new THREE.Color(0xffffff).lerp(new THREE.Color(0x8fa7bb), haze * 0.8);
+      buckets[bucket].push({ matrix: holder.matrix.clone(), color: tint });
     }
     this.forestMeshes = [];
     for (let b = 0; b < 3; b++) {
       const mesh = new THREE.InstancedMesh(geos[b], mat, buckets[b].length);
       mesh.name = `forest-${b}`;
-      buckets[b].forEach((matrix, i) => mesh.setMatrixAt(i, matrix));
+      buckets[b].forEach((item, i) => {
+        mesh.setMatrixAt(i, item.matrix);
+        mesh.setColorAt(i, item.color);
+      });
       mesh.instanceMatrix.needsUpdate = true;
+      if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
       mesh.computeBoundingSphere();
       mesh.receiveShadow = false;
       mesh.castShadow = false;
@@ -570,9 +603,9 @@ export class World {
 
   _buildLights() {
     const L = (this.lights = {});
-    L.hemi = new THREE.HemisphereLight(0x8fb4ed, 0x15232b, 0.27);
+    L.hemi = new THREE.HemisphereLight(0xa9c9f2, 0x243544, 0.5);
     this.scene.add(L.hemi);
-    L.moon = new THREE.DirectionalLight(0xa9c6ff, 1.72);
+    L.moon = new THREE.DirectionalLight(0xaec9ff, 2.1);
     L.moon.position.set(-7.5, 15, 8.5);
     L.moon.target.position.set(0, 3.5, 0);
     L.moon.castShadow = true;
@@ -584,14 +617,14 @@ export class World {
     L.moon.shadow.camera.top = 10;
     L.moon.shadow.camera.bottom = -6;
     L.moon.shadow.bias = -0.0004;
-    L.moon.shadow.normalBias = 0.035;
+    L.moon.shadow.normalBias = 0.05;
     this.scene.add(L.moon, L.moon.target);
 
-    L.warm = new THREE.DirectionalLight(0xffc783, 0.78);
+    L.warm = new THREE.DirectionalLight(0xffca8c, 1.08);
     L.warm.position.set(9, 7, 10);
     L.warm.target.position.set(0, 4, 0);
     this.scene.add(L.warm, L.warm.target);
-    L.rim = new THREE.DirectionalLight(0x80a9f0, 0.38);
+    L.rim = new THREE.DirectionalLight(0x93b6f5, 0.45);
     L.rim.position.set(-5, 8, -10);
     L.rim.target.position.set(0, 5, 0);
     this.scene.add(L.rim, L.rim.target);
@@ -604,7 +637,7 @@ export class World {
       [-0.5, 2.9, -1.5],
     ];
     for (const p of warmSpots) {
-      const light = new THREE.PointLight(0xffb265, 4.6, 4.6, 2);
+      const light = new THREE.PointLight(0xffb66a, 7.0, 5.4, 2);
       light.position.set(p[0], p[1], p[2]);
       light.castShadow = false;
       this.scene.add(light);
@@ -612,7 +645,7 @@ export class World {
     }
     // A soft practical at the foot of the tree makes the snow feel warmed from
     // within the branches, the way a real tree with warm bulbs would feel.
-    L.hearth = new THREE.PointLight(0xffb05a, 12, 9.5, 2);
+    L.hearth = new THREE.PointLight(0xffb363, 16, 11, 2);
     L.hearth.position.set(0.15, 2.05, 0.45);
     L.hearth.castShadow = false;
     this.scene.add(L.hearth);
@@ -639,7 +672,7 @@ export class World {
     const pointCount = tier === "high" ? 4 : tier === "medium" ? 2 : 1;
     this.lights.pointLights.forEach((l, i) => (l.visible = i < pointCount));
     this.lights.hearth.intensity = this.base.hearth * (tier === "high" ? 1 : tier === "medium" ? 0.62 : 0.28);
-    this.lights.pointLights.forEach((l, i) => (l.intensity = (this.base?.points?.[i] ?? 4.6) * this.currentDimFactor(i)));
+    this.lights.pointLights.forEach((l, i) => (l.intensity = (this.base?.points?.[i] ?? 7.0) * this.currentDimFactor(i)));
     const forestFactor = tier === "high" ? 1 : tier === "medium" ? 0.73 : 0.47;
     this.forestMeshes.forEach((mesh) => {
       mesh.userData.fullCount ??= mesh.count;
@@ -647,7 +680,7 @@ export class World {
     });
     const glints = tier === "high" ? 900 : tier === "medium" ? 460 : 200;
     this.snowGlints.geometry.setDrawRange(0, glints);
-    this.contactShadow.material.opacity = tier === "low" ? 0.62 : tier === "medium" ? 0.64 : 0.68;
+    this.contactShadow.material.opacity = tier === "low" ? 0.5 : tier === "medium" ? 0.52 : 0.55;
   }
 
   setDim(value) {
@@ -662,8 +695,8 @@ export class World {
     this.scene.environmentIntensity = this.base.env * (1 - this.dim * 0.55);
     this.skyMat.uniforms.uDim.value = 1 - this.dim * 0.42;
     this.starMat.uniforms.uOpacity.value = 0.9 * (1 - this.dim * 0.25);
-    this.snowMat.envMapIntensity = 0.28 * (1 - this.dim * 0.55);
-    this.snowGlints.material.uniforms.uOpacity.value = 0.68 * (1 - this.dim * 0.5);
+    this.snowMat.envMapIntensity = 0.42 * (1 - this.dim * 0.55);
+    this.snowGlints.material.uniforms.uOpacity.value = 0.55 * (1 - this.dim * 0.5);
   }
 
   currentDimFactor(i) {

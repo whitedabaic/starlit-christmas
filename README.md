@@ -152,10 +152,10 @@ vite.config.js / vite.offline.config.js
 
 本次实测记录（2026-12-25，Windows，Edge 无头 + ANGLE D3D11，NVIDIA GeForce RTX 3060 Laptop GPU；1440×900 桌面高画质与 390×844 DPR 2 手机视口）：
 
-- 验收：**27/27 项通过**（最终一轮日志 `.cache/test-run-20.log`，构建日志不入库）。
-- 桌面高画质采样（3.2 秒；2.44 M 三角形/帧，已含多重后处理与缓存后的阴影 pass 统计）：平均 **47.3 FPS**，平均帧 21.3 ms，p95 帧 36.3 ms；验收门槛为 ≥ 40 FPS。同一环境较早的单场景测试曾到 70+ FPS；这里如实记录长时间多轮验收后的这一轮结果。
-- 手机模拟视口默认中画质（3 秒）：平均 **68.9 FPS**，平均帧 14.6 ms；低档（1.5 秒）：平均 **89.8 FPS**，平均帧 11.3 ms。
-- 星愿片长 14.5 秒，跳过收束 0.38 秒；无头验收里从触发到“结束并复位”的整步约 21 秒（包含逐阶段查询、灯光/粒子预热与 0.3 秒稳定等待，不是纯片长）。
+- 验收：**27/27 项通过**（美术精修后的最终一轮日志 `.cache/test-run-art1.log`，构建日志不入库）。
+- 桌面高画质采样（3.2 秒；已含多重后处理与缓存后的阴影 pass 统计）：平均 **55.7 FPS**，平均帧 18.1 ms，p95 帧 30.2 ms；验收门槛为 ≥ 40 FPS。
+- 手机模拟视口默认中画质（3 秒）：平均 **94.0 FPS**，平均帧 10.7 ms；低档（1.5 秒）：平均 **134.5 FPS**，平均帧 7.4 ms。
+- 星愿片长 14.5 秒，跳过收束 0.38 秒；无头验收里从触发到“结束并复位”的整步约 21.9 秒（包含逐阶段查询、灯光/粒子预热与 0.3 秒稳定等待，不是纯片长）。
 - 这些数字只代表上述无头 GPU 环境；真机、微信内置浏览器、iOS Safari 未实测，不能把这里的 30 FPS 门槛当成它们的保证。低端设备可靠自动降档或手动低档，无 WebGL 时使用降级体验。
 
 ### 截图（均为实际构建页面截图）
@@ -168,6 +168,8 @@ vite.config.js / vite.offline.config.js
 | ![礼盒打开](preview/gift-open-desktop.jpg) | ![烟花](preview/fireworks-desktop.jpg) |
 
 还有 `preview/greeting-desktop.jpg`（贺卡）、`greeting-mobile.jpg`、`wish-heart-mobile.jpg`、`intro-desktop.jpg`、`wish-heart-reduced.jpg` 与 `low-tier-desktop.jpg`（低画质）。
+
+美术静态验收图在 [preview/art/](preview/art/)：无 UI 全场景、树顶星特写、礼物区域、天空与极光，以及正面/侧面/背面/俯视四个角度。
 
 ## Cloudflare Pages 部署
 

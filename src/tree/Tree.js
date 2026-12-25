@@ -36,10 +36,80 @@ export function crownRadius(y) {
   return 3.08 * Math.pow(1 - t, 0.88) + 0.13;
 }
 
-function starShape(outer = 0.62, inner = 0.265) {
+/**
+ * A solid, jeweller-like five-point star. Two rows of real facets meet at a
+ * raised centre and roll out to sharp tips; the back is a true mirror of the
+ * front, so the silhouette stays elegant from every orbit angle. Material
+ * group 0 is the warm enamel core and group 1 the champagne-gold arms.
+ */
+function makeFacetedStarGeometry({
+  outer = 0.705,
+  inner = 0.298,
+  innerScale = 0.64,
+  zCenter = 0.36,
+  zInner = 0.19,
+  zRim = 0.018,
+} = {}) {
+  const outline = [];
+  for (let k = 0; k < 10; k++) {
+    const a = -Math.PI / 2 + (k / 10) * TAU;
+    const r = k % 2 === 0 ? outer : inner;
+    outline.push({
+      ox: Math.cos(a) * r,
+      oy: Math.sin(a) * r,
+      ix: Math.cos(a) * r * innerScale,
+      iy: Math.sin(a) * r * innerScale,
+    });
+  }
+  const core = [];
+  const metal = [];
+  const tri = (arr, a, b, c) => arr.push(a[0], a[1], a[2], b[0], b[1], b[2], c[0], c[1], c[2]);
+  const cf = [0, 0, zCenter];
+  const cb = [0, 0, -zCenter];
+  for (let k = 0; k < 10; k++) {
+    const a = outline[k];
+    const b = outline[(k + 1) % 10];
+    const inF0 = [a.ix, a.iy, zInner], inF1 = [b.ix, b.iy, zInner];
+    const inB0 = [a.ix, a.iy, -zInner], inB1 = [b.ix, b.iy, -zInner];
+    const outF0 = [a.ox, a.oy, zRim], outF1 = [b.ox, b.oy, zRim];
+    const outB0 = [a.ox, a.oy, -zRim], outB1 = [b.ox, b.oy, -zRim];
+    // Warm, raised core fan (front + reverse-wound back).
+    tri(core, cf, inF0, inF1);
+    tri(core, cb, inB1, inB0);
+    // Broad champagne-gold arm facets.
+    tri(metal, inF0, outF0, outF1);
+    tri(metal, inF0, outF1, inF1);
+    tri(metal, inB1, outB1, outB0);
+    tri(metal, inB1, outB0, inB0);
+    // Thin polished rim where the two sides meet.
+    tri(metal, outF0, outB0, outB1);
+    tri(metal, outF0, outB1, outF1);
+  }
+  const all = core.concat(metal);
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute("position", new THREE.Float32BufferAttribute(all, 3));
+  geo.computeVertexNormals();
+  geo.addGroup(0, core.length / 3, 0);
+  geo.addGroup(core.length / 3, metal.length / 3, 1);
+  geo.computeBoundingSphere();
+  return geo;
+}
+
+function makeStarCoilGeometry() {
+  const pts = [];
+  for (let i = 0; i <= 64; i++) {
+    const t = i / 64;
+    const angle = t * TAU * 2.55 + 0.3;
+    const radius = 0.064 * (1 - 0.32 * t);
+    pts.push(new THREE.Vector3(Math.cos(angle) * radius, -0.75 + t * 0.3, Math.sin(angle) * radius));
+  }
+  return new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 56, 0.014, 5, false);
+}
+
+function makeSnowflakeGeometry(outer = 0.14, inner = 0.052) {
   const s = new THREE.Shape();
-  for (let i = 0; i < 10; i++) {
-    const a = -Math.PI / 2 + (i / 10) * TAU;
+  for (let i = 0; i < 12; i++) {
+    const a = -Math.PI / 2 + (i / 12) * TAU;
     const r = i % 2 === 0 ? outer : inner;
     const x = Math.cos(a) * r;
     const y = Math.sin(a) * r;
@@ -47,7 +117,17 @@ function starShape(outer = 0.62, inner = 0.265) {
     else s.lineTo(x, y);
   }
   s.closePath();
-  return s;
+  const geo = new THREE.ExtrudeGeometry(s, {
+    depth: 0.02,
+    bevelEnabled: true,
+    bevelSegments: 1,
+    bevelSize: 0.004,
+    bevelThickness: 0.004,
+    steps: 1,
+    curveSegments: 1,
+  });
+  geo.center();
+  return geo;
 }
 
 function patchTreeMaterial(material, uniforms, key, { translucent = false } = {}) {
@@ -91,8 +171,8 @@ function patchTreeMaterial(material, uniforms, key, { translucent = false } = {}
           "#include <lights_fragment_end>",
           "{ vec3 tv = normalize(cameraPosition - vTreeWorldPos);",
           "  vec3 tl = normalize(vec3(-0.43, 0.72, 0.54));",
-          "  float trans = pow(clamp(dot(tv, tl), 0.0, 1.0), 2.2);",
-          "  reflectedLight.directDiffuse += diffuseColor.rgb * vec3(0.17, 0.33, 0.16) * trans * 0.95; }",
+      "  float trans = pow(clamp(dot(tv, tl), 0.0, 1.0), 1.9);",
+      "  reflectedLight.directDiffuse += diffuseColor.rgb * vec3(0.22, 0.4, 0.2) * trans * 1.1; }",
         ].join("\n"),
       );
     }
@@ -246,13 +326,13 @@ function sampleNeedleData(branches, seed) {
     n2.crossVectors(tangent, n1).normalize();
     const az = rng() * TAU;
     perp.copy(n1).multiplyScalar(Math.cos(az)).addScaledVector(n2, Math.sin(az));
-    const along = 0.22 + rng() * 0.4;
+    const along = 0.08 + rng() * 0.22;
     dir.copy(perp).addScaledVector(tangent, along);
-    dir.y += 0.08 + rng() * 0.16;
+    dir.y += 0.04 + rng() * 0.1;
     dir.normalize();
-    const len = (b.level === 3 ? 0.115 : 0.135) + rng() * 0.105;
-    const thickness = 0.025 + rng() * 0.014;
-    dummy.position.copy(p).addScaledVector(perp, 0.012 + rng() * 0.012);
+    const len = (b.level === 3 ? 0.12 : 0.14) + rng() * 0.11;
+    const thickness = 0.033 + rng() * 0.018;
+    dummy.position.copy(p).addScaledVector(perp, 0.008 + rng() * 0.008);
     dummy.quaternion.setFromUnitVectors(UP, dir);
     dummy.scale.set(thickness, len, thickness);
     dummy.updateMatrix();
@@ -331,11 +411,11 @@ export class Tree {
     // --- Needle instances -------------------------------------------------
     const needleMat = patchTreeMaterial(
       new THREE.MeshStandardMaterial({
-        color: 0xffffff,
-        roughness: 0.7,
-        metalness: 0,
-        side: THREE.DoubleSide,
-        envMapIntensity: 0.3,
+      color: 0xffffff,
+      roughness: 0.62,
+      metalness: 0,
+      side: THREE.DoubleSide,
+      envMapIntensity: 0.2,
       }),
       this.uniforms,
       "needle",
@@ -394,7 +474,7 @@ export class Tree {
         roughnessMap: bark.roughnessMap,
         roughness: 0.92,
         metalness: 0,
-        color: 0x7a5c42,
+        color: 0x5b4330,
         envMapIntensity: 0.22,
       }),
       this.uniforms,
@@ -489,13 +569,13 @@ export class Tree {
 
   _buildOrnaments(rng) {
     const finishes = {
-      metal: { mat: "metal", colors: [0xe2b25e, 0xcaa260, 0xbf7d4c, 0xf0d69b], count: 0 },
-      lacquer: { mat: "lacquer", colors: [0x0f4633, 0x19523a, 0x5c1c27, 0x711f2b], count: 0 },
-      frost: { mat: "frost", colors: [0xb9cbd3, 0xd5cdd2, 0x9eb3c2], count: 0 },
-      pearl: { mat: "pearl", colors: [0xf0e4cc, 0xe6d3c2, 0xf2e9df], count: 0 },
-      glass: { mat: "glass", colors: [0xb7d4da, 0xe6d0c2, 0xa9c3d6], count: 0 },
+      metal: { mat: "metal", colors: [0xecc36f, 0xdfaf66, 0xd89255, 0xf6dfa8], count: 0 },
+      lacquer: { mat: "lacquer", colors: [0x1c5a43, 0x276f52, 0x7c2430, 0x912c3a], count: 0 },
+      frost: { mat: "frost", colors: [0xd6e2ea, 0xe6d9dc, 0xb8cbd8], count: 0 },
+      pearl: { mat: "pearl", colors: [0xf7ead3, 0xf0dcc8, 0xfaf1e2], count: 0 },
+      glass: { mat: "glass", colors: [0xd6e8ea, 0xf0dcc9, 0xc2d9e8], count: 0 },
     };
-    const finishNames = ["metal", "metal", "metal", "lacquer", "lacquer", "frost", "pearl", "pearl", "glass"];
+    const finishNames = ["metal", "metal", "pearl", "pearl", "lacquer", "frost", "glass", "pearl", "metal"];
     const groups = { metal: [], lacquer: [], frost: [], pearl: [], glass: [] };
     for (let i = 0; i < 60; i++) {
       const y = 1.13 + (i / 60) * 6.6 + (rng() - 0.5) * 0.16;
@@ -620,7 +700,7 @@ export class Tree {
     }
     const crystalGeo = new THREE.OctahedronGeometry(1, 0);
     const crystalTransMat = physical({
-      color: 0xd8edf2,
+      color: 0xeaf6f9,
       metalness: 0,
       roughness: 0.03,
       transmission: 0.97,
@@ -632,13 +712,13 @@ export class Tree {
     });
     crystalTransMat.name = "crystal-physical";
     const crystalCheapMat = physical({
-      color: 0xd8edf2,
+      color: 0xeaf6f9,
       metalness: 0.2,
       roughness: 0.08,
       clearcoat: 1,
       envMapIntensity: 1.5,
       transparent: true,
-      opacity: 0.58,
+      opacity: 0.62,
       depthWrite: false,
       flatShading: true,
     });
@@ -694,6 +774,49 @@ export class Tree {
     this.solidRoot.add(this.bellMesh);
     this.bellCount = bellItems.length;
 
+    // Frosted six-point snowflakes hang between the larger baubles.
+    const snowflakeMat = patchTreeMaterial(
+      new THREE.MeshPhysicalMaterial({
+        color: 0xeaf3f6,
+        metalness: 0.05,
+        roughness: 0.3,
+        clearcoat: 0.7,
+        clearcoatRoughness: 0.2,
+        envMapIntensity: 1.2,
+        side: THREE.DoubleSide,
+      }),
+      this.uniforms,
+      "snowflake",
+    );
+    const snowflakeItems = [];
+    for (let i = 0; i < 10; i++) {
+      const y = 1.4 + (i / 10) * 6.2 + (rng() - 0.5) * 0.18;
+      const theta = i * 2.39996323 + 5.6;
+      const r = crownRadius(y) * (0.92 + rng() * 0.05) + 0.05;
+      snowflakeItems.push({
+        pos: new THREE.Vector3(Math.sin(theta) * r, y, Math.cos(theta) * r),
+        s: 0.78 + rng() * 0.34,
+        ry: rng() * TAU,
+        tilt: (rng() - 0.5) * 0.5,
+      });
+    }
+    this.snowflakeMesh = new THREE.InstancedMesh(makeSnowflakeGeometry(), snowflakeMat, snowflakeItems.length);
+    this.snowflakeMesh.name = "frosted-snowflake-pendants";
+    snowflakeItems.forEach((it, i) => {
+      const d = new THREE.Object3D();
+      d.position.copy(it.pos);
+      d.rotation.set(it.tilt, it.ry, 0.2 * Math.sin(i));
+      d.scale.setScalar(it.s);
+      d.updateMatrix();
+      this.snowflakeMesh.setMatrixAt(i, d.matrix);
+    });
+    this.snowflakeMesh.instanceMatrix.needsUpdate = true;
+    this.snowflakeMesh.castShadow = false;
+    this.snowflakeMesh.frustumCulled = false;
+    this.solidRoot.add(this.snowflakeMesh);
+    this.snowflakeCount = snowflakeItems.length;
+    this.magicExtras.push(...snowflakeItems.map((g) => ({ x: g.pos.x, y: g.pos.y, z: g.pos.z, weight: 0.018 })));
+
     this.ornamentPick = [...this.ornamentPositions, ...this.crystalPositions].map((p) => ({ ...p, y: p.y + 0.0 }));
   }
 
@@ -724,7 +847,7 @@ export class Tree {
         phases.push(rng());
         speeds.push(0.55 + rng() * 0.85);
         const tint = palette[Math.floor(rng() * palette.length)];
-        const edge = 0.82 + rng() * 0.3;
+        const edge = 0.7 + rng() * 0.28;
         tints.push(tint[0] * edge, tint[1] * edge, tint[2] * edge);
         heights.push(clamp((y - 0.95) / (TOP_Y - 0.95), 0, 1));
       }
@@ -748,7 +871,7 @@ export class Tree {
     this.lightHeights = heights;
 
     const bulbGeo = new THREE.SphereGeometry(1, 9, 6);
-    bulbGeo.scale(0.05, 0.072, 0.05);
+    bulbGeo.scale(0.026, 0.032, 0.026);
     this.bulbGeo = bulbGeo;
     this.bulbMat = new THREE.ShaderMaterial({
       uniforms: {
@@ -765,7 +888,7 @@ export class Tree {
           float wave = smoothstep(aHeight - 0.055, aHeight + 0.025, uReveal);
           float breath = 0.76 + 0.24 * sin(uTime * (1.25 + aSpeed * 1.8) + aPhase * 31.0);
           float subtle = 0.93 + 0.07 * sin(uTime * 5.0 + aPhase * 91.0);
-          vTint = aTint * (0.34 + 1.85 * wave * breath * uPower * subtle);
+          vTint = aTint * (0.22 + 1.15 * wave * breath * uPower * subtle);
           gl_Position = projectionMatrix * viewMatrix * world;
         }
       `,
@@ -773,7 +896,7 @@ export class Tree {
         varying vec3 vTint;
         void main(){
           float glow = max(vTint.r, max(vTint.g, vTint.b));
-          vec3 c = mix(vTint, vec3(1.0, 0.82, 0.58) * glow * 1.08, smoothstep(0.85, 2.8, glow) * 0.24);
+          vec3 c = mix(vTint, vec3(1.0, 0.8, 0.52) * glow * 1.02, smoothstep(0.85, 2.8, glow) * 0.15);
           gl_FragColor = vec4(c, 1.0);
         }
       `,
@@ -815,27 +938,28 @@ export class Tree {
       vertexShader: `
         attribute float aPhase; attribute float aSpeed; attribute float aHeight; attribute vec3 aTint;
         uniform float uTime; uniform float uReveal; uniform float uPower; uniform float uDpr;
-        varying vec3 vTint; varying float vAlpha;
+        varying vec3 vTint; varying float vAlpha; varying float vGlint;
         void main(){
           vec4 mv = modelViewMatrix * vec4(position, 1.0);
           gl_Position = projectionMatrix * mv;
           float wave = smoothstep(aHeight - 0.055, aHeight + 0.025, uReveal);
           float breath = 0.72 + 0.28 * sin(uTime * (1.25 + aSpeed * 1.8) + aPhase * 31.0);
           float on = wave * uPower;
-          vTint = aTint * (0.42 + 0.55 * breath * on);
-          vAlpha = on * (0.15 + 0.17 * breath);
-          gl_PointSize = clamp((0.34 + aPhase * 0.2) * uDpr * 195.0 / max(1.0, -mv.z), 1.0, 34.0);
+          vTint = aTint * (0.36 + 0.4 * breath * on);
+          vAlpha = on * (0.12 + 0.14 * breath);
+          vGlint = step(0.84, fract(aPhase * 13.7));
+          gl_PointSize = clamp((0.22 + aPhase * 0.16) * uDpr * 185.0 / max(1.0, -mv.z), 1.0, 26.0);
         }
       `,
       fragmentShader: `
-        varying vec3 vTint; varying float vAlpha;
+        varying vec3 vTint; varying float vAlpha; varying float vGlint;
         void main(){
           vec2 p = gl_PointCoord - 0.5; float d = length(p);
           float core = smoothstep(0.32, 0.0, d);
           float soft = smoothstep(0.5, 0.0, d); soft *= soft;
           float cross = max(0.0, 1.0 - abs(p.x) * 11.0) * max(0.0, 1.0 - abs(p.y) * 2.8) + max(0.0, 1.0 - abs(p.y) * 11.0) * max(0.0, 1.0 - abs(p.x) * 2.8);
-          float a = core * 0.46 + soft * 0.27 + cross * 0.1;
-          gl_FragColor = vec4(vTint * (0.72 + core * 0.55), a * vAlpha);
+          float a = core * 0.4 + soft * 0.24 + cross * (0.05 + vGlint * 0.18);
+          gl_FragColor = vec4(vTint * (0.66 + core * 0.55), a * vAlpha);
         }
       `,
       transparent: true,
@@ -877,86 +1001,119 @@ export class Tree {
   _buildStar() {
     const starMatOuter = patchTreeMaterial(
       new THREE.MeshPhysicalMaterial({
-        color: 0xd7a451,
-        metalness: 0.96,
-        roughness: 0.23,
-        clearcoat: 0.35,
-        clearcoatRoughness: 0.2,
-        emissive: 0xff9e42,
-        emissiveIntensity: 0.55,
-        envMapIntensity: 1.35,
+        color: 0xe5c27b,
+        metalness: 0.92,
+        roughness: 0.27,
+        clearcoat: 0.3,
+        clearcoatRoughness: 0.22,
+        emissive: 0xd8984a,
+        emissiveIntensity: 0.16,
+        envMapIntensity: 1.3,
+        side: THREE.DoubleSide,
       }),
       this.uniforms,
       "star-outer",
     );
     const starMatInner = patchTreeMaterial(
       new THREE.MeshStandardMaterial({
-        color: 0xffe2a4,
-        metalness: 0.45,
+        color: 0xffe6b3,
+        metalness: 0.36,
         roughness: 0.3,
-        emissive: 0xffbd62,
-        emissiveIntensity: 2.4,
-        envMapIntensity: 0.9,
+        emissive: 0xffc36c,
+        emissiveIntensity: 1.55,
+        envMapIntensity: 0.95,
+        side: THREE.DoubleSide,
       }),
       this.uniforms,
       "star-inner",
     );
     this.starMatInner = starMatInner;
-    const starGeo = new THREE.ExtrudeGeometry(starShape(0.64, 0.275), {
-      depth: 0.15,
-      bevelEnabled: true,
-      bevelSegments: 2,
-      bevelSize: 0.035,
-      bevelThickness: 0.035,
-      steps: 1,
-      curveSegments: 1,
-    });
-    starGeo.center();
-    const innerGeo = new THREE.ExtrudeGeometry(starShape(0.39, 0.16), {
-      depth: 0.035,
-      bevelEnabled: true,
-      bevelSegments: 1,
-      bevelSize: 0.018,
-      bevelThickness: 0.015,
-      steps: 1,
-      curveSegments: 1,
-    });
-    innerGeo.center();
+    const starGeo = makeFacetedStarGeometry();
     const star = new THREE.Group();
     star.name = "faceted-star-topper";
     star.position.set(0, STAR_Y, 0);
-    const a = new THREE.Mesh(starGeo, starMatOuter);
-    const b = new THREE.Mesh(starGeo, starMatOuter);
-    b.rotation.y = Math.PI / 2;
-    b.scale.set(0.92, 0.92, 0.92);
-    a.castShadow = b.castShadow = true;
-    star.add(a, b);
-    for (const z of [0.112, -0.112]) {
-      const inner = new THREE.Mesh(innerGeo, starMatInner);
-      inner.position.z = z;
-      star.add(inner);
-    }
-    const gem = new THREE.Mesh(new THREE.OctahedronGeometry(0.135, 0), starMatInner);
-    gem.scale.set(0.82, 1.25, 0.82);
+    const body = new THREE.Mesh(starGeo, [starMatInner, starMatOuter]);
+    body.castShadow = true;
+    star.add(body);
+    const gem = new THREE.Mesh(new THREE.OctahedronGeometry(0.09, 0), starMatInner);
+    gem.scale.set(0.82, 1.18, 0.55);
+    gem.position.z = 0.365;
+    gem.castShadow = true;
     star.add(gem);
+    const coil = new THREE.Mesh(makeStarCoilGeometry(), starMatOuter);
+    coil.castShadow = true;
+    star.add(coil);
     const halo = new THREE.Sprite(
       new THREE.SpriteMaterial({
         map: this.glowTexture,
-        color: 0xffc06c,
+        color: 0xffd18a,
         transparent: true,
-        opacity: 0.32,
+        opacity: 0.26,
         blending: THREE.AdditiveBlending,
         depthWrite: false,
         depthTest: true,
         toneMapped: false,
       }),
     );
-    halo.scale.set(3.0, 3.0, 1);
+    halo.scale.set(2.7, 2.7, 1);
     star.add(halo);
     this.starHalo = halo;
+
+    // A few slow motes and tiny four-ray glints orbit the star. They are few
+    // and dim on purpose: the star should feel precious, not surrounded by fog.
+    const dustRng = mulberry32(0x57a4d057);
+    const dustCount = 64;
+    const dustSeed = new Float32Array(dustCount * 4);
+    for (let i = 0; i < dustSeed.length; i++) dustSeed[i] = dustRng();
+    const dustGeo = new THREE.BufferGeometry();
+    dustGeo.setAttribute("position", new THREE.BufferAttribute(new Float32Array(dustCount * 3), 3));
+    dustGeo.setAttribute("aSeed", new THREE.BufferAttribute(dustSeed, 4));
+    this.starDustCount = dustCount;
+    this.starDustMat = new THREE.ShaderMaterial({
+      uniforms: { uTime: this.uniforms.uTime, uDpr: this.uniforms.uDpr, uOpacity: { value: 0.72 } },
+      vertexShader: `
+        attribute vec4 aSeed;
+        uniform float uTime; uniform float uDpr; uniform float uOpacity;
+        varying float vAlpha; varying vec3 vTint;
+        void main(){
+          float t = uTime * (0.035 + 0.055 * aSeed.w) + aSeed.x * 6.2831853;
+          float rad = 0.38 + aSeed.y * 1.1;
+          vec3 p = vec3(cos(t) * rad, (aSeed.z - 0.5) * 1.35 + sin(t * 1.6 + aSeed.x * 9.0) * 0.16, sin(t) * rad * 0.68 - 0.08);
+          vec4 mv = modelViewMatrix * vec4(p, 1.0);
+          gl_Position = projectionMatrix * mv;
+          float tw = 0.55 + 0.45 * sin(uTime * (0.65 + aSeed.w * 1.2) + aSeed.y * 43.0);
+          vAlpha = (0.3 + 0.34 * tw) * uOpacity;
+          vTint = mix(vec3(1.0, 0.55, 0.24), vec3(1.0, 0.86, 0.6), aSeed.x);
+          gl_PointSize = clamp((0.06 + 0.055 * aSeed.w) * uDpr * 540.0 / max(1.0, -mv.z), 1.0, 11.0);
+        }
+      `,
+      fragmentShader: `
+        varying float vAlpha; varying vec3 vTint;
+        void main(){
+          vec2 q = gl_PointCoord - 0.5; float d = length(q) * 2.0;
+          if (d > 1.0) discard;
+          float core = smoothstep(0.36, 0.0, d);
+          float halo = smoothstep(1.0, 0.12, d); halo *= halo;
+          float cross = max(0.0, 1.0 - abs(q.x) * 16.0) * smoothstep(0.5, 0.02, abs(q.y)) + max(0.0, 1.0 - abs(q.y) * 16.0) * smoothstep(0.5, 0.02, abs(q.x));
+          gl_FragColor = vec4(vTint * (0.9 + core * 0.6), (core * 0.42 + halo * 0.2 + cross * 0.08) * vAlpha);
+        }
+      `,
+      transparent: true,
+      depthWrite: false,
+      depthTest: true,
+      blending: THREE.AdditiveBlending,
+      toneMapped: false,
+      fog: false,
+    });
+    this.starDust = new THREE.Points(dustGeo, this.starDustMat);
+    this.starDust.name = "star-dust-orbit";
+    this.starDust.frustumCulled = false;
+    this.starDust.renderOrder = 4;
+    star.add(this.starDust);
+
     this.starGroup = star;
-    const light = new THREE.PointLight(0xffc578, 6.0, 4.8, 2);
-    light.position.set(0, 0.1, 0);
+    const light = new THREE.PointLight(0xffcf86, 4.4, 5.2, 2);
+    light.position.set(0, 0.15, 0.25);
     light.castShadow = false;
     star.add(light);
     this.starLight = light;
@@ -1005,6 +1162,7 @@ export class Tree {
     this.crystalMeshes[0].visible = cfg.transmission;
     this.crystalMeshes[1].visible = !cfg.transmission;
     this.bellMesh.count = Math.max(1, Math.floor(this.bellMesh.instanceMatrix.count * cfg.bells));
+    this.snowflakeMesh.count = Math.max(2, Math.floor(this.snowflakeCount * Math.min(1, ornFactor + 0.08)));
     const capFactor = Math.max(ornFactor, 0.5);
     this.capMesh.count = Math.max(1, Math.floor(this.capCount * Math.min(1, capFactor)));
     this.loopMesh.count = this.capMesh.count;
@@ -1020,7 +1178,9 @@ export class Tree {
     this.needleShadow.count = tier === "high" ? 16000 : tier === "medium" ? 8000 : 0;
     this.needleShadow.castShadow = cast;
     this.needleShadow.visible = cast;
-    this.starLight.intensity = cfg.pointLights > 0 ? 6.0 : 4.0;
+    this.starLight.intensity = tier === "high" ? 4.4 : tier === "medium" ? 3.7 : 3.0;
+    this.starDust.geometry.setDrawRange(0, tier === "high" ? 64 : tier === "medium" ? 42 : 22);
+    this.starDustMat.uniforms.uOpacity.value = tier === "high" ? 0.72 : tier === "medium" ? 0.6 : 0.44;
     this.root.userData.tier = tier;
   }
 
@@ -1087,7 +1247,8 @@ export class Tree {
   update(time) {
     this._time = time;
     this.uniforms.uTime.value = time;
-    this.starHalo.material.opacity = 0.3 + Math.sin(time * 1.4) * 0.05;
+    this.starHalo.material.opacity = 0.24 + Math.sin(time * 1.25) * 0.035;
+    this.starDustMat.uniforms.uTime.value = time;
   }
 
   /** Sample real surface positions from the fully detailed tree for the magic cloud. */
@@ -1146,6 +1307,7 @@ export class Tree {
         : 0,
       crystals: this.crystalMeshes[0].visible ? this.crystalMeshes[0].count : this.crystalMeshes[1].count,
       bells: this.bellMesh.count,
+      snowflakes: this.snowflakeMesh.count,
       bulbs: this.bulbCount,
       garlands: 3,
       bulbBreathing: true,
@@ -1153,7 +1315,9 @@ export class Tree {
       star: {
         position: [0, TREE_BASE + STAR_Y, 0],
         faceted: true,
-        crossed3d: true,
+        solid3d: true,
+        crossed3d: false,
+        dust: this.starDust.geometry.drawRange.count,
         meshCount: this.starGroup.children.filter((c) => c.isMesh).length,
       },
       dissolveShader: true,

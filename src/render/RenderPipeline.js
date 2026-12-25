@@ -37,7 +37,7 @@ export class RenderPipeline {
     });
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.02;
+    this.renderer.toneMappingExposure = 1.12;
     this.renderer.shadowMap.enabled = true;
     // r187 removed PCFSoftShadowMap; PCFShadowMap with a normal bias and a
     // generous sharp map gives clean fir shadows without VSM light bleeding.
@@ -100,9 +100,9 @@ export class RenderPipeline {
     if (cfg.ao) {
       const ao = new N8AOPass(this.scene, this.camera, w, h);
       ao.configuration.gammaCorrection = false;
-      ao.configuration.aoRadius = 0.58;
-      ao.configuration.distanceFalloff = 0.7;
-      ao.configuration.intensity = cfg.aoHalf ? 1.65 : 2.15;
+      ao.configuration.aoRadius = 0.5;
+      ao.configuration.distanceFalloff = 0.85;
+      ao.configuration.intensity = cfg.aoHalf ? 0.85 : 1.3;
       ao.configuration.color = new THREE.Color(0x07121c);
       ao.configuration.halfRes = !!cfg.aoHalf;
       ao.setQualityMode(cfg.aoHalf ? "Low" : "Medium");
@@ -116,10 +116,10 @@ export class RenderPipeline {
     }
 
     if (cfg.bloom) {
-      const bloom = new UnrealBloomPass(new THREE.Vector2(w, h), 0.2, 0.52, this.hdr ? 1.16 : 0.76);
-      bloom.threshold = this.hdr ? 1.16 : 0.76;
-      bloom.strength = cfg.bloomScale < 0.5 ? 0.14 : 0.24;
-      bloom.radius = 0.52;
+      const bloom = new UnrealBloomPass(new THREE.Vector2(w, h), 0.28, 0.62, this.hdr ? 1.1 : 0.74);
+      bloom.threshold = this.hdr ? 1.1 : 0.74;
+      bloom.strength = cfg.bloomScale < 0.5 ? 0.18 : 0.3;
+      bloom.radius = 0.62;
       bloom.enabled = true;
       if (cfg.bloomScale < 1) bloom.setSize(w * cfg.bloomScale, h * cfg.bloomScale);
       composer.addPass(bloom);

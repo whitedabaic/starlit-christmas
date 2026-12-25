@@ -84,7 +84,7 @@ export class GiftDust {
       const a = rng() * TAU;
       const r = 0.05 + rng() * 0.28;
       p.vx = Math.cos(a) * r;
-      p.vy = 0.28 + rng() * 0.52;
+      p.vy = 0.35 + rng() * 0.55;
       p.vz = Math.sin(a) * r * 0.7 + 0.06;
       p.size = 0.032 + rng() * 0.055;
       p.phase = rng() * TAU;

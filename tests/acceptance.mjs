@@ -125,7 +125,8 @@ async function desktopFlow() {
       assert.equal(s.tree.translucentFoliage, true);
       assert.equal(s.tree.dissolveShader, true);
       assert.equal(s.tree.star.faceted, true);
-      assert.equal(s.tree.star.crossed3d, true);
+      assert.equal(s.tree.star.solid3d, true);
+      assert.equal(s.tree.star.crossed3d, false);
       assert.equal(s.world.snowMesh, true);
       assert.ok(s.world.terrainTriangles > 30000);
       assert.ok(s.world.mountains >= 3);

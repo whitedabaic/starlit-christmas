@@ -16,12 +16,12 @@ export class OrbitCamera {
     this.baseYaw = 0;
     this.yaw = 0;
     this.targetYaw = 0;
-    this.baseElevation = 0.1;
-    this.elevation = 0.1;
-    this.targetElevation = 0.1;
+    this.baseElevation = 0.06;
+    this.elevation = 0.06;
+    this.targetElevation = 0.06;
     this.baseDistance = 20;
     this.distance = 20;
-    this.target = new THREE.Vector3(0, 4.65, 0);
+    this.target = new THREE.Vector3(0, 4.45, 0);
     this.viewShift = { x: 0, y: 0 };
     this.yawVelocity = 0;
     this.pushTarget = 1;
@@ -44,11 +44,16 @@ export class OrbitCamera {
     const aspect = width / height;
     this.portrait = aspect < 0.82;
     this.fov = this.portrait ? 42 : this.isMobile ? 38 : 34;
+    if (!this.viewportReady) {
+      this.baseElevation = this.portrait ? 0.075 : 0.06;
+      this.elevation = this.targetElevation = this.baseElevation;
+      this.viewportReady = true;
+    }
     // Width targets include the near gift clusters on spacious screens. The
     // portrait view only tries to keep the tree whole; the field of view leaves
     // room for foreground snow and the edge-anchored controls.
-    const widthNeed = this.portrait ? 8.7 : this.isMobile ? 11.4 : 13.0;
-    const heightNeed = this.portrait ? 14.2 : this.isMobile ? 13.6 : 14.4;
+    const widthNeed = this.portrait ? 8.4 : this.isMobile ? 11.8 : 12.4;
+    const heightNeed = this.portrait ? 12.8 : this.isMobile ? 13.2 : 13.0;
     const tanHalf = Math.tan(THREE.MathUtils.degToRad(this.fov) / 2);
     const byHeight = heightNeed / (2 * tanHalf);
     const byWidth = widthNeed / (2 * tanHalf * aspect);
