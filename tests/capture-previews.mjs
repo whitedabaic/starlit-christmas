@@ -68,14 +68,9 @@ async function captureDesktop() {
     await snap(page, "intro-desktop.jpg");
     await page.evaluate(() => window.__christmas.skipIntro());
     await page.waitForFunction(() => !window.__christmas.getState().intro.active, null, { timeout: 5000 });
-    // Let the opening finale finish before the calm poster frame.
+    // Let the opening settle before the calm poster frame.
     await page.waitForTimeout(4300);
     await snap(page, "tree-desktop.jpg");
-
-    await domClick(page, "#fireworkBtn");
-    await page.waitForTimeout(1850);
-    await snap(page, "fireworks-desktop.jpg");
-    await page.waitForTimeout(600);
 
     const targets = await page.evaluate(() => window.__christmas.getGiftTargets());
     const gift = targets.find((t) => t.frontFacing) || targets.find((t) => t.pickType === "gift");

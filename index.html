@@ -45,13 +45,6 @@
             </svg>
             <span>星愿</span>
           </button>
-          <button class="control-btn" id="fireworkBtn" type="button" title="在夜空中放一组烟花" aria-label="在夜空中放一组烟花">
-            <svg viewBox="0 0 24 24" aria-hidden="true">
-              <path d="M12 2.5v4M12 17.5v4M2.5 12h4M17.5 12h4M5.3 5.3l2.8 2.8M15.9 15.9l2.8 2.8M18.7 5.3l-2.8 2.8M8.1 15.9l-2.8 2.8" />
-              <circle cx="12" cy="12" r="2.2" />
-            </svg>
-            <span>烟花</span>
-          </button>
           <button class="control-btn is-on" id="musicBtn" type="button" title="关闭八音盒音乐" aria-label="关闭八音盒音乐" aria-pressed="true">
             <svg viewBox="0 0 24 24" aria-hidden="true">
               <path d="M9 17V6l10-2v11" />
@@ -85,8 +78,6 @@
 
       <p class="scene-footnote scene-ui" aria-hidden="true">愿所有美好，如约而至</p>
       <p class="side-note scene-ui" aria-hidden="true">今夜有雪 · 宜许愿</p>
-
-      <p id="fireworkWish" class="firework-wish" aria-live="polite"><span data-name>高咏琪</span>，圣诞快乐</p>
 
       <aside id="giftNote" class="gift-note" role="status" aria-live="polite" aria-hidden="true">
         <div class="gift-note-mark" aria-hidden="true">
@@ -125,14 +116,14 @@
             <button type="button" class="option-btn is-active" data-motion="system">跟随系统</button>
             <button type="button" class="option-btn" data-motion="reduce">减少动态</button>
           </div>
-          <p class="setting-hint">减少动态时，星愿以静态爱心与文字呈现，不推镜、不放烟花。</p>
+          <p class="setting-hint">减少动态时，星愿以静态爱心与文字呈现，不推镜、不切换镜头。</p>
         </div>
       </section>
 
       <div id="liveRegion" class="sr-only" aria-live="polite" aria-atomic="true"></div>
       <p id="interactionHelp" class="sr-only">
         贺卡关闭后，在画面内左右拖动或滑动可以 360 度环顾圣诞树；上下拖动改变观看高度，方向键也可以转动视角。
-        轻点树顶星星或「星愿」按钮可以许愿，轻点礼物盒会打开盒盖，轻点夜空或「烟花」按钮可以放烟花，按 M 开关八音盒音乐。
+        轻点树顶星星或「星愿」按钮可以许愿，轻点礼物盒会打开盒盖，按 M 开关八音盒音乐。
       </p>
 
       <div id="greetingLayer" class="greeting-layer" role="dialog" aria-modal="true" aria-labelledby="greetingTitle" aria-describedby="greetingWish">
@@ -198,7 +189,7 @@
               <div class="card-name-area">
                 <div class="name-display" id="nameDisplay">
                   <p class="card-to">TO · 致亲爱的</p>
-                  <div class="name-line"><span id="cardName" class="card-name name-len-s">高咏琪</span></div>
+            <div class="name-line"><span id="cardName" class="card-name name-len-s" data-name>高咏琪</span></div>
                 </div>
               </div>
 

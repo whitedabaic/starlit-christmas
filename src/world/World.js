@@ -27,9 +27,9 @@ function makeMountainRing({ radius, width, minH, maxH, seed, rows = 9, segments 
   const colors = [];
   const indices = [];
   const profile = [0.08, 0.33, 0.66, 0.93, 1.0, 0.82, 0.56, 0.29, 0.05];
-  const low = new THREE.Color(0x0a1c2a);
-  const high = new THREE.Color(0x71879c);
-  const blue = new THREE.Color(0x223c52);
+  const low = new THREE.Color(0x123249);
+  const high = new THREE.Color(0x94adc3);
+  const blue = new THREE.Color(0x3b5d79);
   for (let i = 0; i <= segments; i++) {
     const theta = (i / segments) * TAU;
     const cx = Math.cos(theta);
@@ -43,7 +43,7 @@ function makeMountainRing({ radius, width, minH, maxH, seed, rows = 9, segments 
       const y = -5.5 + peak * profile[j] + ridgeNoise * profile[j];
       positions.push(cx * rr, y, sz * rr);
       const snow = smoothstep(0.38, 0.8, profile[j] + (hash2(i, j, seed + 51) - 0.5) * 0.18);
-      const c = low.clone().lerp(blue, smoothstep(0.05, 0.5, profile[j])).lerp(high, snow * 0.85).multiplyScalar(0.9);
+      const c = low.clone().lerp(blue, smoothstep(0.05, 0.5, profile[j])).lerp(high, snow * 0.92).multiplyScalar(0.95);
       colors.push(c.r, c.g, c.b);
     }
   }
@@ -81,9 +81,9 @@ function pineGeometry(seed, detailed = false) {
   const rng = mulberry32(seed);
   const positions = [];
   const colors = [];
-  const dark = new THREE.Color(0x10322d);
-  const mid = new THREE.Color(0x1c4c3c);
-  const snow = new THREE.Color(0xa9c0c9);
+  const dark = new THREE.Color(0x1a463c);
+  const mid = new THREE.Color(0x2e644f);
+  const snow = new THREE.Color(0xc8dae0);
   const push = (x, y, z, c) => {
     positions.push(x, y, z);
     colors.push(c.r, c.g, c.b);
@@ -139,14 +139,14 @@ function pineGeometry(seed, detailed = false) {
       tri(leftBase, leftMid, rightBase, cA);
       tri(rightBase, leftMid, rightMid, cA);
       tri(leftMid, tip, rightMid, cA.clone().lerp(dark, 0.2));
-      const powder = snow.clone().lerp(new THREE.Color(0xd5e2e7), rng() * 0.4).multiplyScalar(0.95);
+      const powder = snow.clone().lerp(new THREE.Color(0xe3ecef), rng() * 0.4).multiplyScalar(1.0);
       tri(leftBase, rightBase, leftMid, cB);
       tri(rightBase, rightMid, leftMid, cB);
       tri(leftMid, rightMid, tip, powder);
     }
   }
   // Pointed snow-dusted crown.
-  push(0, 1.0, 0, new THREE.Color(0xc7dbe0));
+  push(0, 1.0, 0, new THREE.Color(0xd5e5e9));
   for (let s = 0; s < 5; s++) {
     const a = (s / 5) * TAU;
     const b = ((s + 1) / 5) * TAU;
@@ -250,7 +250,7 @@ export class World {
     this.dim = 0;
     this.tempDisposables = [];
 
-    this.scene.fog = new THREE.FogExp2(0x10242f, 0.0075);
+    this.scene.fog = new THREE.FogExp2(0x17364a, 0.0095);
     this.scene.background = new THREE.Color(0x030811);
 
     this._buildEnvironment();
@@ -281,8 +281,8 @@ export class World {
       uniforms: {
         uTime: { value: 0 },
         uDim: { value: 1 },
-        uTop: { value: new THREE.Color(0x02070e) },
-        uHorizon: { value: new THREE.Color(0x0d2434) },
+        uTop: { value: new THREE.Color(0x02060e) },
+        uHorizon: { value: new THREE.Color(0x123047) },
       },
       vertexShader: [
         "varying vec3 vDir;",
@@ -303,22 +303,22 @@ export class World {
           float az = atan(d.x, -d.z);
           vec3 col = mix(uHorizon, uTop, smoothstep(-0.08, 0.78, elev));
           // Soft blue-green light at the horizon, always kept below the tree's luminance.
-          col += vec3(0.03, 0.075, 0.115) * exp(-abs(elev) * 15.0);
+          col += vec3(0.038, 0.084, 0.13) * exp(-abs(elev) * 15.0);
           col += vec3(0.028, 0.055, 0.085) * exp(-abs(elev + 0.02) * 38.0) * (0.6 + 0.4 * sin(az * 2.0 + 0.8));
           // Faint two-lobed aurora curtain.
-          float center = 0.155 + 0.035 * sin(az * 2.1 + uTime * 0.018) + 0.02 * sin(az * 5.0 - uTime * 0.027);
+          float center = 0.16 + 0.035 * sin(az * 2.1 + uTime * 0.018) + 0.02 * sin(az * 5.0 - uTime * 0.027);
           float band = exp(-pow((elev - center) / 0.05, 2.0));
           float rays = 0.42 + 0.58 * (0.5 + 0.5 * sin(az * 23.0 + sin(az * 4.0 + uTime * 0.06) * 3.0));
           float fine = 0.55 + 0.45 * sin(az * 51.0 + sin(az * 8.0 + uTime * 0.04) * 2.0);
           float lobes = 0.35 + 0.65 * smoothstep(-0.2, 0.65, cos(az * 1.5 - 0.35));
           float aurora = band * rays * mix(0.45, 1.0, fine) * lobes * (0.45 + 0.55 * fbm(vec2(az * 4.0, elev * 18.0 + uTime * 0.025)));
-          vec3 auroraCol = mix(vec3(0.06, 0.34, 0.38), vec3(0.22, 0.24, 0.52), smoothstep(0.09, 0.3, elev));
-          col += auroraCol * aurora * 0.12;
+          vec3 auroraCol = mix(vec3(0.05, 0.37, 0.45), vec3(0.16, 0.32, 0.58), smoothstep(0.09, 0.3, elev));
+          col += auroraCol * aurora * 0.2;
           // A barely-there galaxy band and dust.
           float bandDir = exp(-pow((d.y * 0.78 + d.x * 0.28 - 0.16) / 0.16, 2.0));
           float dust = fbm(d.xz * 8.0 + d.y * 5.0 + 20.0);
           float dust2 = fbm(d.xz * 26.0 - d.y * 12.0 + 40.0);
-          col += vec3(0.05, 0.075, 0.12) * bandDir * (0.25 + dust * 0.5) * (0.55 + dust2 * 0.65) * 0.22;
+          col += vec3(0.055, 0.085, 0.135) * bandDir * (0.25 + dust * 0.5) * (0.55 + dust2 * 0.65) * 0.3;
           // Darker zenith and a little lift next to the horizon; no flat gradient.
           col *= 0.86 + 0.14 * smoothstep(-0.1, 0.5, elev);
           gl_FragColor = vec4(col * uDim, 1.0);
@@ -334,7 +334,7 @@ export class World {
 
     // Stars on a camera-following sphere. The fixed orientation gives real 360° parallax-free sky.
     const rng = mulberry32(0x57a125);
-    const count = 1500;
+    const count = 1750;
     const pos = [];
     const sizes = [];
     const phases = [];
@@ -344,8 +344,8 @@ export class World {
       const phi = rng() * TAU;
       const rr = Math.sqrt(Math.max(0, 1 - Math.min(1, y * y)));
       pos.push(Math.cos(phi) * rr * 140, y * 140, Math.sin(phi) * rr * 140);
-      const big = Math.pow(rng(), 5.0);
-      sizes.push(0.8 + big * 3.8);
+      const big = Math.pow(rng(), 5.5);
+      sizes.push(0.75 + big * 4.0);
       phases.push(rng());
       const warm = rng() < 0.25;
       const bright = 0.55 + big * 0.45 + rng() * 0.2;
@@ -522,15 +522,15 @@ export class World {
     // Low ground mist: a few large, almost-invisible bands at the forest's
     // feet give the middle distance an airy separation from the clear snow.
     this.mistSprites = [];
-    for (let i = 0; i < 8; i++) {
-      const angle = (i / 8) * TAU + 0.24;
-      const radius = 46 + (i % 3) * 9 + Math.sin(i * 3.7) * 4;
+    for (let i = 0; i < 12; i++) {
+      const angle = (i / 12) * TAU + 0.24;
+      const radius = 44 + (i % 4) * 8 + Math.sin(i * 3.7) * 4;
       const mist = new THREE.Sprite(
         new THREE.SpriteMaterial({
           map: glow,
-          color: 0xc3d9e6,
+          color: 0xcadfea,
           transparent: true,
-          opacity: 0.05 + (i % 3) * 0.015,
+          opacity: 0.07 + (i % 3) * 0.018,
           blending: THREE.NormalBlending,
           depthWrite: false,
           depthTest: true,
@@ -538,8 +538,8 @@ export class World {
           toneMapped: false,
         }),
       );
-      mist.position.set(Math.cos(angle) * radius, 3.2 + ((i * 53) % 17) * 0.06, Math.sin(angle) * radius);
-      mist.scale.set(30 + (i % 3) * 9, 8 + (i % 2) * 3.5, 1);
+      mist.position.set(Math.cos(angle) * radius, 3.0 + ((i * 53) % 17) * 0.06, Math.sin(angle) * radius);
+      mist.scale.set(34 + (i % 4) * 7, 9 + (i % 3) * 2, 1);
       mist.renderOrder = 0;
       this.mistSprites.push(mist);
       this.root.add(mist);
@@ -561,10 +561,10 @@ export class World {
     const geos = specs.map((s) => pineGeometry(s.seed, s.detailed));
     const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, metalness: 0, flatShading: true, envMapIntensity: 0.3 });
     const buckets = [[], [], []];
-    const count = 100;
+    const count = 128;
     for (let i = 0; i < count; i++) {
       const a = (i / count) * TAU + (rng() - 0.5) * 0.3;
-      const r = 36 + Math.pow(rng(), 0.78) * 38;
+      const r = 36 + Math.pow(rng(), 0.78) * 58;
       const x = Math.cos(a) * r;
       const z = Math.sin(a) * r;
       const scale = (0.66 + rng() * 0.44) * (1 + r / 280);
@@ -576,8 +576,8 @@ export class World {
       holder.updateMatrix();
       const bucket = rng() < 0.26 ? 2 : Math.floor(rng() * 2);
       // Aerial perspective: farther pines fade toward the moonlit haze colour.
-      const haze = smoothstep(38, 74, r);
-      const tint = new THREE.Color(0xffffff).lerp(new THREE.Color(0x8fa7bb), haze * 0.8);
+      const haze = smoothstep(36, 94, r);
+      const tint = new THREE.Color(0xffffff).lerp(new THREE.Color(0xaec8da), 0.1 + haze * 0.85);
       buckets[bucket].push({ matrix: holder.matrix.clone(), color: tint });
     }
     this.forestMeshes = [];

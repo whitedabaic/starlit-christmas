@@ -15,7 +15,6 @@ import { Tree } from "../tree/Tree.js";
 import { Gifts } from "../gifts/Gifts.js";
 import { Snowfall, Stardust } from "../fx/Atmosphere.js";
 import { StarWish } from "../fx/StarWish.js";
-import { Fireworks } from "../fx/Fireworks.js";
 import { GiftDust } from "../fx/GiftDust.js";
 import { StarWishDirector } from "../sequence/StarWishDirector.js";
 import { OrbitCamera } from "../interaction/OrbitCamera.js";
@@ -74,7 +73,6 @@ export class App {
       outsideHint: $("outsideHint"),
       cardBtn: $("cardBtn"),
       musicBtn: $("musicBtn"),
-      fireworkBtn: $("fireworkBtn"),
       wishBtn: $("wishBtn"),
       settingsBtn: $("settingsBtn"),
       settingsPanel: $("settingsPanel"),
@@ -84,7 +82,6 @@ export class App {
       giftNote: $("giftNote"),
       giftNoteText: $("giftNoteText"),
       giftNoteClose: $("giftNoteClose"),
-      fireworkWish: $("fireworkWish"),
       introSkip: $("introSkip"),
       liveRegion: $("liveRegion"),
       webglFallback: $("webglFallback"),
@@ -142,7 +139,6 @@ export class App {
       giftIndex: -1,
       giftOpen: false,
       giftOpening: false,
-      fireworkWishVisible: false,
       settingsOpen: false,
       lastInteraction: performance.now(),
       autoRotating: false,
@@ -156,12 +152,10 @@ export class App {
       hardware: null,
       lastTierChange: null,
     };
-    this.introState = { dim: 0, reveal: 1.25, snow: 0.74, dust: 1, starScale: 2.7 };
+    this.introState = { dim: 0, reveal: 1.25, snow: 0.74, dust: 1, starScale: 1.3 };
     this.introTimeline = null;
     this.cardHideTimer = 0;
     this.introSnapTimer = 0;
-    this.wishTimer = 0;
-    this.wishHideTimer = 0;
     this.giftTimer = 0;
     this._giftToken = 0;
     this._giftHideBeforeMagic = false;
@@ -196,7 +190,6 @@ export class App {
     this.snowfall = null;
     this.stardust = null;
     this.starWish = null;
-    this.fireworks = null;
     this.giftDust = null;
     this.director = null;
     this.music = new MusicBox();
@@ -210,7 +203,6 @@ export class App {
     this._syncMusicButton();
     this._syncSettingsUi();
     this._setSceneUiInert(true);
-    this.dom.fireworkWish.setAttribute("aria-hidden", "true");
     this.dom.introSkip.hidden = true;
 
     let probe = this.forceFallback ? { ok: false, reason: "forced fallback for verification" } : probeWebGL2();
@@ -301,7 +293,6 @@ export class App {
     this.snowfall = new Snowfall({ scene: this.scene, tier: startTier });
     this.stardust = new Stardust({ scene: this.scene, tier: startTier });
     this.starWish = new StarWish({ scene: this.scene, tree: this.tree, tier: startTier });
-    this.fireworks = new Fireworks({ scene: this.scene, tier: startTier });
     this.giftDust = new GiftDust({ scene: this.scene, tier: startTier });
     this.scene.updateMatrixWorld(true);
     this.director = new StarWishDirector({
@@ -311,7 +302,6 @@ export class App {
       starWish: this.starWish,
       world: this.world,
       pipeline: this.pipeline,
-      fireworks: this.fireworks,
       callbacks: {
         onStart: ({ reduced }) => this._onMagicStart(reduced),
         onPhase: (index) => {
@@ -332,9 +322,6 @@ export class App {
     this.pipeline.renderer.shadowMap.needsUpdate = true;
     this.pipeline.setFocus(this.rig.target);
     if (this.prefQuality === "auto" && startTier !== this.initialManualTier) this.pipeline.setTier(startTier);
-    this.fireworks.setView(this.camera);
-    // The card hides the scene, but a small opening welcome keeps it alive behind the paper.
-    if (!this.reduced) this.fireworks.finale(this.camera, { delay: 1.35, compact: this.rig.portrait });
   }
 
   _readGpuInfo() {
@@ -412,11 +399,9 @@ export class App {
     this.dom.fallbackSnow.hidden = false;
     this.dom.webglFallback.hidden = false;
     this.dom.webglFallback.textContent =
-      "当前浏览器没有开启 3D 绘图，圣诞树与烟花暂时无法显示。基础飘雪、贺卡和八音盒仍可正常使用；换用新版 Edge、Chrome 或 Safari 打开即可看到完整的圣诞夜。";
+      "当前浏览器没有开启 3D 绘图，圣诞树暂时无法显示。基础飘雪、贺卡和八音盒仍可正常使用；换用新版 Edge、Chrome 或 Safari 打开即可看到完整的圣诞夜。";
     this.dom.wishBtn.disabled = true;
-    this.dom.fireworkBtn.disabled = true;
     this.dom.wishBtn.setAttribute("aria-disabled", "true");
-    this.dom.fireworkBtn.setAttribute("aria-disabled", "true");
     if (!this._fallbackSnow) this._fallbackSnow = new FallbackSnow(this.dom.fallbackSnow);
     this._fallbackSnow.resize();
     this.state.tier = "low";
@@ -432,7 +417,6 @@ export class App {
     }
     this._killIntro();
     this._hideSkip();
-    this._hideFireworkWish();
     this._hideGiftNoteDom();
     this.state.magicActive = false;
     this.state.introActive = false;
@@ -476,7 +460,6 @@ export class App {
     this.snowfall.setPixelRatio(dpr);
     this.stardust.setPixelRatio(dpr);
     this.starWish.setPixelRatio(dpr);
-    this.fireworks.setPixelRatio(dpr);
     this.giftDust.setPixelRatio(dpr);
   }
 
@@ -496,7 +479,6 @@ export class App {
     this.snowfall.setTier(tier);
     this.stardust.setTier(tier);
     this.starWish.setTier(tier);
-    this.fireworks.setTier(tier);
     this.giftDust.setTier(tier);
     this._resize();
     this.world.update(0, this._simTime, this.camera, this.state.dpr);
@@ -557,9 +539,7 @@ export class App {
     const state = this.state;
     if (!state.isFallback) {
       this.dom.wishBtn.disabled = false;
-      this.dom.fireworkBtn.disabled = false;
       this.dom.wishBtn.removeAttribute("aria-disabled");
-      this.dom.fireworkBtn.removeAttribute("aria-disabled");
     }
     this.dom.stage.tabIndex = state.cardOpen || state.introActive ? -1 : 0;
   }
@@ -626,14 +606,12 @@ export class App {
     this.state.introSkipped = false;
     this.state.introStartedAt = performance.now();
     this.dom.app.classList.add("intro-active");
-    this._hideFireworkWish();
     this._hideGiftNoteDom();
     this._showSkip("轻触跳过开场");
     this._setHeaderInert(true);
     this.introState = { dim: 0.95, reveal: -0.06, snow: 0, dust: 0.2, starScale: 0.25 };
     this._qualityWarmupUntil = performance.now() + 4200;
     this.pipeline.setCinematic(false);
-    this.fireworks.clear();
     this._applyIntro();
 
     const tl = gsap.timeline({
@@ -647,7 +625,7 @@ export class App {
     tl.to(this.introState, { reveal: 1.25, duration: 2.35, ease: "power2.inOut" }, 0.8);
     tl.to(this.introState, { dust: 1, duration: 1.5, ease: "sine.inOut" }, 0.35);
     tl.to(this.introState, { snow: 0.74, duration: 1.25, ease: "sine.inOut" }, 2.8);
-    tl.to(this.introState, { starScale: 2.7, duration: 1.15, ease: "back.out(1.8)" }, 2.55);
+    tl.to(this.introState, { starScale: 1.3, duration: 1.15, ease: "back.out(1.8)" }, 2.55);
     this._markInteraction();
     this.dom.liveRegion.textContent = "圣诞夜正在亮起。轻触任意处可以跳过开场。";
     return true;
@@ -681,10 +659,10 @@ export class App {
     this._setHeaderInert(false);
     this._setSceneUiInert(false);
     if (skipped) this._clickShieldUntil = performance.now() + 340;
-    this.introState = { dim: 0, reveal: 1.25, snow: 0.74, dust: 1, starScale: 2.7 };
+    this.introState = { dim: 0, reveal: 1.25, snow: 0.74, dust: 1, starScale: 1.3 };
     this.world?.setDim(0);
     this.tree?.setReveal(1.25);
-    this.tree?.starHalo.scale.set(2.7, 2.7, 1);
+    this.tree?.starHalo.scale.set(1.3, 1.3, 1);
     if (this.snowfall) this.snowfall.uniforms.uOpacity.value = 0.74;
     this.stardust?.setPower(1);
     this.pipeline?.setExposure(BASE_EXPOSURE);
@@ -692,9 +670,6 @@ export class App {
     this.dom.liveRegion.textContent = skipped
       ? "已来到圣诞树前。拖动、滚动或左右滑动，可以环顾四周；轻点星星或礼物试试看。"
       : "圣诞夜已亮起。拖动、滚动或左右滑动，可以环顾圣诞树；轻点星星或礼物试试看。";
-    if (!this.state.isFallback && !this.reduced) {
-      this.fireworks?.finale(this.camera, { delay: 0.2, compact: this.rig?.portrait });
-    }
     return true;
   }
 
@@ -772,7 +747,6 @@ export class App {
     this._setSettings(false);
     if (this.state.introActive) this._finishIntro(true);
     this._closeGift({ immediate: true, silent: true });
-    this._hideFireworkWish();
     this._hideSkip();
     this._setSettings(false);
     this.rig && (this.rig.locked = false);
@@ -793,9 +767,6 @@ export class App {
     this._hideSkip();
     this.dom.liveRegion.textContent = "贺卡已重新打开。";
     this._markInteraction();
-    if (!this.state.isFallback && !this.reduced) {
-      this.fireworks?.finale(this.camera, { delay: 0.55, compact: this.rig?.portrait });
-    }
     window.requestAnimationFrame(() => {
       if (this.state.cardOpen) this.dom.enterBtn.focus({ preventScroll: true });
     });
@@ -835,7 +806,6 @@ export class App {
     ) return false;
     if (performance.now() < this._clickShieldUntil) return false;
     this._closeGift({ immediate: true, silent: true });
-    this._hideFireworkWish();
     this._markInteraction();
     const compact = !!this.rig?.portrait || Array.from(this.state.name).length > 7;
     const started = this.reduced
@@ -862,7 +832,7 @@ export class App {
   }
 
   // ---------------------------------------------------------------------------
-  // Gifts and fireworks
+  // Gifts
   // ---------------------------------------------------------------------------
 
   _triggerGiftDust(index) {
@@ -880,7 +850,6 @@ export class App {
       return;
     }
     this._clearGiftTimer();
-    this._hideFireworkWish();
     this._markInteraction();
     this.dom.giftNote.classList.remove("is-visible");
     this.dom.giftNote.setAttribute("aria-hidden", "true");
@@ -937,41 +906,6 @@ export class App {
       this._markInteraction();
       this.dom.liveRegion.textContent = "礼物已收起。";
     }
-  }
-
-  _showFireworkWish(delay = 3400) {
-    this._hideFireworkWish();
-    this.wishTimer = window.setTimeout(() => {
-      this.wishTimer = 0;
-      if (this.state.cardOpen || this.state.introActive || this.state.magicActive) return;
-      this.dom.fireworkWish.setAttribute("aria-hidden", "false");
-      this.dom.fireworkWish.classList.add("is-visible");
-      this.state.fireworkWishVisible = true;
-      this.wishHideTimer = window.setTimeout(() => this._hideFireworkWish(), 3600);
-    }, delay);
-  }
-
-  _hideFireworkWish() {
-    if (this.wishTimer) {
-      window.clearTimeout(this.wishTimer);
-      this.wishTimer = 0;
-    }
-    if (this.wishHideTimer) {
-      window.clearTimeout(this.wishHideTimer);
-      this.wishHideTimer = 0;
-    }
-    this.dom.fireworkWish.classList.remove("is-visible");
-    this.dom.fireworkWish.setAttribute("aria-hidden", "true");
-    this.state.fireworkWishVisible = false;
-  }
-
-  _fireworkButton() {
-    if (this.state.isFallback || !this.fireworks || this.state.cardOpen || this.state.introActive || this.state.magicActive || this.state.closing) return;
-    this._closeGift({ silent: true });
-    this._markInteraction();
-    this.fireworks.finale(this.camera, { compact: this.rig?.portrait });
-    this._showFireworkWish(3400);
-    this.dom.liveRegion.textContent = "夜空中绽放了一组金色与粉色烟花。";
   }
 
   // ---------------------------------------------------------------------------
@@ -1033,11 +967,6 @@ export class App {
       this._startStarWish();
     } else if (pick.type === "gift") {
       this._openGift(pick.index);
-    } else if (pick.type === "sky") {
-      this._hideFireworkWish();
-      this._markInteraction();
-      this.fireworks?.launchClick(this._raycaster.ray.origin.clone(), this._raycaster.ray.direction.clone());
-      this.dom.liveRegion.textContent = "夜空里绽开了一朵烟花。";
     }
   }
 
@@ -1182,12 +1111,6 @@ export class App {
       event.preventDefault();
       this.rig.nudgeElevation(-0.075);
       this._markInteraction();
-    } else if (event.key === " " || event.code === "Space") {
-      const onButton = target?.closest?.("button, a");
-      if (!onButton) {
-        event.preventDefault();
-        this._fireworkButton();
-      }
     } else if (event.key === "m" || event.key === "M") {
       this._toggleMusic();
     } else if (event.key === "w" || event.key === "W") {
@@ -1267,7 +1190,6 @@ export class App {
     this.reduced = !!nextReduced;
     this.state.reducedMotion = this.reduced;
     if (this.reduced) {
-      this.fireworks?.clear();
       if (this.state.introActive) this._finishIntro(true);
       if (this.director?.active) {
         this.director.skip();
@@ -1313,7 +1235,6 @@ export class App {
     on(this.dom.greetingCard, "click", (event) => event.stopPropagation());
     on(this.dom.cardBtn, "click", () => this._openCard());
     on(this.dom.musicBtn, "click", () => this._toggleMusic());
-    on(this.dom.fireworkBtn, "click", () => this._fireworkButton());
     on(this.dom.wishBtn, "click", () => this._startStarWish());
     on(this.dom.settingsBtn, "click", (event) => {
       event.stopPropagation();
@@ -1434,7 +1355,6 @@ export class App {
     this.stardust.update(this._simTime);
     this.starWish.update(this._simTime);
     this.giftDust.update(dt);
-    this.fireworks.update(dt, this._simTime);
     this.gifts.update(this._simTime, dt);
     if (this.gifts.lidDirty) this.pipeline.renderer.shadowMap.needsUpdate = true;
     const shadowSignature = `${this.tree.solidRoot.visible ? 1 : 0}|${this.tree.needleShadow.visible ? 1 : 0}`;
@@ -1598,7 +1518,6 @@ export class App {
       tree: this.tree?.getDebugInfo() || null,
       gifts: this.gifts?.getDebugInfo() || null,
       starWish: this.starWish?.getDebugInfo() || null,
-      fireworks: this.fireworks?.getDebugInfo() || null,
       giftDust: this.giftDust?.getDebugInfo() || null,
       magic: this.director?.getDebugInfo() || { active: false, phase: -1, phaseKey: "idle", time: 0, progress: 0 },
       intro: {
@@ -1611,7 +1530,6 @@ export class App {
       giftNoteOpen: s.giftOpen,
       giftOpening: s.giftOpening,
       giftIndexOpen: s.giftIndex,
-      fireworkWishVisible: s.fireworkWishVisible,
       settingsOpen: s.settingsOpen,
       starScreen: this.getStarScreen(),
       snowCount: this.snowfall ? QUALITY[s.tier].particles.snow : this._fallbackSnow ? this._fallbackSnow.flakes.length : 0,

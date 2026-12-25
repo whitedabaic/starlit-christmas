@@ -116,17 +116,20 @@ async function desktopFlow() {
       assert.ok(s.tree.needles >= 100000, `high-tier needles=${s.tree.needles}`);
       assert.ok(s.tree.branches > 800, `branches=${s.tree.branches}`);
       assert.equal(s.tree.branchLevels, 4);
-      assert.ok(s.tree.branchStemSegments > 2000);
+      assert.ok(s.tree.branchStemSegments > 0 && s.tree.branchStemSegments < 100, "only the trunk is exposed; branch stems are a hidden lattice");
       assert.ok(s.tree.snowClumps > 150);
       assert.equal(s.tree.ornaments, 60);
       assert.ok(s.tree.ornamentInstances >= 50);
       assert.ok(s.tree.crystals >= 10);
-      assert.equal(s.tree.bulbs, 218);
+      assert.equal(s.tree.bulbs, 376);
+      assert.equal(s.tree.garlandStrands, 3);
+      assert.ok(s.tree.garlandMotes > 500, "gold motes follow every garland");
       assert.equal(s.tree.translucentFoliage, true);
       assert.equal(s.tree.dissolveShader, true);
       assert.equal(s.tree.star.faceted, true);
       assert.equal(s.tree.star.solid3d, true);
       assert.equal(s.tree.star.crossed3d, false);
+      assert.equal(s.tree.star.dust, 48);
       assert.equal(s.world.snowMesh, true);
       assert.ok(s.world.terrainTriangles > 30000);
       assert.ok(s.world.mountains >= 3);
@@ -134,7 +137,7 @@ async function desktopFlow() {
       assert.ok(s.world.lights.pointLights <= 4, "few real bulbs lights only");
       assert.equal(s.world.shadowSize, 2048);
       assert.equal(s.gifts.boxes, 16);
-      assert.equal(s.gifts.clusters, 4);
+      assert.equal(s.gifts.layout, "ring");
       assert.equal(s.magic.duration, 14.5);
       metrics.desktop = {
         renderer: s.webgl.renderer,
@@ -166,7 +169,6 @@ async function desktopFlow() {
       assert.equal(await page.evaluate(() => document.querySelectorAll("canvas").length), 2);
       assert.equal(await page.locator("#backdrop").count(), 0);
       assert.equal(await page.locator("#treeFront").count(), 0);
-      assert.equal(await page.locator("#fireworks").count(), 0);
     });
 
     await step("desktop: 收下贺卡进入 4.4 秒开场并可跳过，音乐在首次手势后起播", async () => {
@@ -243,7 +245,6 @@ async function desktopFlow() {
       now = await state(page);
       assert.ok(Math.abs(now.angle - beforeDrag) > 0.2, "horizontal drag orbits the camera");
       assert.equal(now.giftNoteOpen, false);
-      assert.equal(now.fireworkWishVisible, false);
       const beforeWheel = now.angle;
       await wheel(page, 150);
       await page.waitForTimeout(350);
@@ -268,7 +269,7 @@ async function desktopFlow() {
     });
 
     let wishStart = null;
-    await step("desktop: 星愿五阶段连续时间线、爱心文字、烟花与镜头复位", async () => {
+    await step("desktop: 星愿五阶段连续时间线、爱心文字与镜头复位", async () => {
       // Return to a comfortable elevation before aiming at the star.
       for (let i = 0; i < 4; i++) await pressKey(page, "ArrowDown");
       await pressKey(page, "ArrowUp");
@@ -316,7 +317,6 @@ async function desktopFlow() {
       }, null, { timeout: 6000 });
       now = await state(page);
       assert.ok(now.magic.phase >= 3, "phase four or its closing beat");
-      assert.ok(now.fireworks.alive + now.fireworks.scheduled > 0, "phase four fires the gold and pink shells");
       await page.waitForFunction(() => !window.__christmas.getState().magic.active, null, { timeout: 12000 });
       await page.waitForTimeout(300);
       now = await state(page);
@@ -402,41 +402,6 @@ async function desktopFlow() {
         return !x.giftNoteOpen && x.gifts.lidOpen < 0.2 && x.giftIndexOpen < 0;
       }, null, { timeout: 4000 });
       assert.ok((await state(page)).gifts.lidOpen < 0.2);
-    });
-
-    await step("desktop: 烟花按钮、侧栏祝词与夜空点击", async () => {
-      await domClick(page, "#fireworkBtn");
-      await page.waitForTimeout(250);
-      let now = await state(page);
-      assert.ok(now.fireworks.alive + now.fireworks.scheduled > 0);
-      await page.waitForFunction(() => window.__christmas.getState().fireworkWishVisible, null, { timeout: 6000 });
-      now = await state(page);
-      assert.equal(now.fireworkWishVisible, true);
-      const wish = await page.evaluate(() => {
-        const el = document.getElementById("fireworkWish");
-        return { text: el.textContent, rect: (() => { const r = el.getBoundingClientRect(); return { left: r.left, right: r.right, top: r.top }; })(), vw: innerWidth };
-      });
-      assert.equal(wish.text, "高咏琪，圣诞快乐");
-      assert.ok(wish.rect.right < wish.vw * 0.35, "firework wish sits in the left copy rail");
-      const skyPoint = await page.evaluate(() => {
-        const stage = document.getElementById("stage");
-        const w = innerWidth;
-        const h = innerHeight;
-        for (let iy = 0; iy < 10; iy++) {
-          for (let ix = 0; ix < 12; ix++) {
-            const x = w * (0.18 + ix * 0.06);
-            const y = h * (0.1 + iy * 0.035);
-            if (window.__christmas.getPickAt(x, y).type === "sky") return { x, y };
-          }
-        }
-        return null;
-      });
-      assert.ok(skyPoint, "a visible sky point exists");
-      const scheduledBefore = now.fireworks.scheduled;
-      await tap(page, skyPoint.x, skyPoint.y);
-      await page.waitForTimeout(150);
-      const afterTap = await state(page);
-      assert.ok(afterTap.fireworks.scheduled > scheduledBefore || afterTap.fireworks.alive > 0, "clicking sky launches a firework");
     });
 
     await step("desktop: 设置面板手动切换高/中/低画质并保持交互状态，动态效果可手动减少", async () => {
@@ -755,7 +720,7 @@ async function reducedFlow() {
     const { page, errors, pageErrors } = diagnostic;
     await openApp(page, "seed=20261225");
     await page.waitForTimeout(700);
-    await step("reduced-motion: 不播开场，星愿用静态爱心与文字，无镜头飞行、无烟花", async () => {
+    await step("reduced-motion: 不播开场，星愿用静态爱心与文字，无镜头飞行", async () => {
       let s = await state(page);
       assert.equal(s.reducedMotion, true);
       await domClick(page, "#enterBtn");
@@ -780,8 +745,6 @@ async function reducedFlow() {
       assert.equal(s.starWish.text, "高咏琪，圣诞快乐");
       assert.equal(s.camera.push, 1);
       assert.ok(Math.abs(s.camera.yaw - before.camera.yaw) < 0.002);
-      assert.equal(s.fireworks.alive, 0);
-      assert.equal(s.fireworks.scheduled, 0);
       const a = s;
       await page.waitForTimeout(650);
       const b = await state(page);
@@ -819,7 +782,6 @@ async function fallbackAndLossFlow() {
       assert.equal(await page.locator("#scene").isVisible(), false);
       assert.equal(await page.locator("#webglFallback").isVisible(), true);
       assert.equal(await page.locator("#wishBtn").isDisabled(), true);
-      assert.equal(await page.locator("#fireworkBtn").isDisabled(), true);
       assert.equal(await page.locator("#musicBtn").isDisabled(), false);
       await domClick(page, "#enterBtn");
       await page.waitForFunction(() => {

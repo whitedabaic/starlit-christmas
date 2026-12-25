@@ -214,13 +214,6 @@ export class Gifts {
 
   _buildGifts() {
     const rng = mulberry32(0x61f75a12);
-    const angleStart = 0.62;
-    const slots = [
-      [-0.52, 0.34],
-      [0.52, 0.38],
-      [-0.34, -0.34],
-      [0.52, -0.3],
-    ];
     const snowMat = new THREE.MeshStandardMaterial({ map: this.textures.snow.map, normalMap: this.textures.snow.normalMap, roughness: 0.95 });
     snowMat.map.repeat.set(0.6, 0.6);
     const contactGeo = new THREE.PlaneGeometry(1, 1);
@@ -238,20 +231,21 @@ export class Gifts {
     contactMat.map = this.glowTexture;
     this.contactMat = contactMat;
 
-    for (let c = 0; c < 4; c++) {
-      const angle = angleStart + c * (Math.PI / 2);
+    // One loose, hand-arranged ring around the root of the tree. Sixteen
+    // boxes at slightly different radii keep the full circle feeling organic
+    // without the old four-corner piles.
+    for (let index = 0; index < 16; index++) {
+      const angle = 0.12 + (index / 16) * TAU + Math.sin(index * 2.4) * 0.045;
+      const radius = 4.32 + 0.2 * Math.sin(index * 1.73 + 0.5) + 0.09 * Math.cos(index * 2.1);
       const radial = new THREE.Vector3(Math.sin(angle), 0, Math.cos(angle));
       const tangent = new THREE.Vector3(Math.cos(angle), 0, -Math.sin(angle));
-      for (let k = 0; k < 4; k++) {
-        const index = c * 4 + k;
-        const w = 0.64 + rng() * 0.32;
-        const h = 0.46 + rng() * 0.38;
-        const d = 0.6 + rng() * 0.32;
-        const offT = slots[k][0] + (rng() - 0.5) * 0.08;
-        const offR = slots[k][1] + (rng() - 0.5) * 0.08;
-        const centerR = 4.42 + c * 0.04 + (k % 2) * 0.06;
-        const x = radial.x * (centerR + offR) + tangent.x * offT;
-        const z = radial.z * (centerR + offR) + tangent.z * offT;
+      const w = 0.64 + rng() * 0.32;
+      const h = 0.46 + rng() * 0.38;
+      const d = 0.6 + rng() * 0.32;
+      const offT = (rng() - 0.5) * 0.1;
+      const offR = (rng() - 0.5) * 0.14;
+      const x = radial.x * (radius + offR) + tangent.x * offT;
+      const z = radial.z * (radius + offR) + tangent.z * offT;
         const baseY = snowHeight(x, z) - 0.025;
         const group = new THREE.Group();
         group.name = `gift-${index}`;
@@ -361,7 +355,6 @@ export class Gifts {
           opened: false,
         };
         this.gifts.push(g);
-      }
     }
     this.pickProxies = this.gifts.map((g) => g.proxy);
     this.giftCount = this.gifts.length;
@@ -508,7 +501,8 @@ export class Gifts {
   getDebugInfo() {
     return {
       boxes: this.gifts.length,
-      clusters: 4,
+      layout: "ring",
+      clusters: 1,
       wishes: 16,
       lidGeometry: "independent hinged lid with beveled edges",
       ribbon: "3D swept satin ribbon + bow loops/knot",

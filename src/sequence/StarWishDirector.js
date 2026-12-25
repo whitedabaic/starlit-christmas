@@ -11,14 +11,13 @@ const BASE_EXPOSURE = 1.12;
  * model, and every way out funnels through _finish().
  */
 export class StarWishDirector {
-  constructor({ camera, rig, tree, starWish, world, pipeline, fireworks, callbacks = {} }) {
+  constructor({ camera, rig, tree, starWish, world, pipeline, callbacks = {} }) {
     this.camera = camera;
     this.rig = rig;
     this.tree = tree;
     this.starWish = starWish;
     this.world = world;
     this.pipeline = pipeline;
-    this.fireworks = fireworks;
     this.callbacks = callbacks;
     this.active = false;
     this.reduced = false;
@@ -38,7 +37,7 @@ export class StarWishDirector {
     if (t < 2.4) return { index: 0, key: "awaken", label: "灯亮" };
     if (t < 5.2) return { index: 1, key: "dissolve", label: "化星" };
     if (t < 8.45) return { index: 2, key: "heart", label: "心愿" };
-    if (t < 11.2) return { index: 3, key: "bloom", label: "焰火" };
+    if (t < 11.2) return { index: 3, key: "bloom", label: "星辉" };
     return { index: 4, key: "return", label: "归来" };
   }
 
@@ -97,7 +96,6 @@ export class StarWishDirector {
     this.starWish.setOpacity(1);
     this.starWish.setTextOpacity(0);
     this.starWish.setTime(0);
-    this.fireworks.clear();
     Object.assign(this.state, { time: 0, dim: 0, textOpacity: 0, opacity: 1 });
     this.pipeline.setCinematic(true);
     this._apply();
@@ -119,13 +117,6 @@ export class StarWishDirector {
     tl.to(this.state, { textOpacity: 0, duration: 0.55, ease: "power2.in" }, 11.05);
     tl.to(this.rig, { pushTarget: this.saved.pushTarget * 0.86, duration: 2.9, ease: "sine.inOut" }, 0.05);
     tl.to(this.rig, { pushTarget: this.saved.pushTarget, duration: 3.0, ease: "sine.inOut" }, 11.35);
-    tl.call(
-      () => {
-        this.fireworks.finale(this.camera, { delay: 0.12, compact: this.compact });
-      },
-      null,
-      8.55,
-    );
     tl.call(() => this.callbacks.onPhase?.(3), null, 8.45);
     tl.call(() => this.callbacks.onPhase?.(4), null, 11.2);
     this.callbacks.onPhase?.(0);
@@ -157,7 +148,6 @@ export class StarWishDirector {
     this.starWish.setTime(8.72);
     this.pipeline.setCinematic(true);
     Object.assign(this.state, { time: 8.72, dim: 0.48, textOpacity: 0, opacity: 0 });
-    this.fireworks.clear();
     this.world.setDim(0.48 * 0.85);
     this.pipeline.setExposure(BASE_EXPOSURE - 0.48 * 0.16);
     const tl = gsap.timeline({
@@ -203,7 +193,6 @@ export class StarWishDirector {
     if (!this.active || this.skipping) return false;
     this.skipping = true;
     this._kill();
-    this.fireworks.clear();
     if (this.reduced) {
       this._finish({ skipped: true, reduced: true });
       return true;
@@ -248,7 +237,6 @@ export class StarWishDirector {
     this.world.setDim(0);
     this.pipeline.setExposure(BASE_EXPOSURE);
     this.pipeline.setCinematic(false);
-    this.fireworks.clear();
     if (wasActive) {
       this.finished++;
       this.callbacks.onFinish?.({ skipped, reduced });

@@ -402,28 +402,6 @@ button:focus-visible,
   pointer-events: none;
 }
 
-.firework-wish {
-  position: absolute;
-  top: 31%;
-  left: clamp(24px, 5.2vw, 80px);
-  z-index: 11;
-  max-width: 250px;
-  margin: 0;
-  color: var(--gold-light);
-  font: 500 clamp(18px, 1.7vw, 25px) / 1.55 var(--font-serif-cn);
-  letter-spacing: 0.12em;
-  text-shadow: 0 0 28px rgba(244, 191, 108, 0.3), 0 3px 18px rgba(0, 0, 0, 0.5);
-  opacity: 0;
-  transform: translateY(9px);
-  pointer-events: none;
-  transition: opacity 1.4s ease, transform 1.4s ease;
-}
-
-.firework-wish.is-visible {
-  opacity: 1;
-  transform: translateY(0);
-}
-
 .webgl-fallback {
   position: absolute;
   top: calc(86px + env(safe-area-inset-top));
@@ -444,8 +422,7 @@ button:focus-visible,
   -webkit-backdrop-filter: blur(18px);
 }
 
-#app.is-fallback #wishBtn,
-#app.is-fallback #fireworkBtn {
+#app.is-fallback #wishBtn {
   opacity: 0.36;
   pointer-events: none;
 }
@@ -1181,7 +1158,6 @@ button:focus-visible,
   .scene-sub { display: none; }
   .scene-footnote { left: 50%; bottom: calc(13px + env(safe-area-inset-bottom)); width: 100%; padding: 0 16px; font-size: 9px; letter-spacing: 0.13em; text-align: center; transform: translateX(-50%); }
   .side-note { display: none; }
-  .firework-wish { top: calc(86px + env(safe-area-inset-top)); left: 21px; max-width: 190px; font-size: 17px; line-height: 1.55; }
   .gift-note { bottom: calc(46px + env(safe-area-inset-bottom)); left: 12px; right: 12px; width: auto; min-width: 0; padding: 14px 12px 13px 15px; grid-template-columns: 29px minmax(0, 1fr) 22px; gap: 10px; border-radius: 3px 16px 16px 16px; }
   .gift-note-mark { width: 28px; height: 28px; }
   .gift-note-mark svg { width: 15px; height: 15px; }
@@ -1208,7 +1184,6 @@ button:focus-visible,
   .control-btn span { display: none; }
   .scene-greeting { display: none; }
   .scene-footnote { display: none; }
-  .firework-wish { top: calc(54px + env(safe-area-inset-top)); left: 22px; font-size: 16px; max-width: 190px; }
   .gift-note { bottom: calc(33px + env(safe-area-inset-bottom)); left: 16px; right: auto; width: min(330px, 42vw); min-width: 0; }
   .intro-skip { bottom: calc(14px + env(safe-area-inset-bottom)); padding: 8px 15px; font-size: 10px; }
   .settings-panel { top: calc(46px + env(safe-area-inset-top)); transform: scale(0.92); transform-origin: top right; }
@@ -1229,7 +1204,7 @@ button:focus-visible,
     animation-iteration-count: 1 !important;
     scroll-behavior: auto !important;
   }
-  .scene-ui, .greeting-card, .greeting-layer .card-wrap, .gift-note, .firework-wish, #scene {
+  .scene-ui, .greeting-card, .greeting-layer .card-wrap, .gift-note, #scene {
     transition-duration: 0.01ms !important;
   }
 }

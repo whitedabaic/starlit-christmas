@@ -6,7 +6,7 @@ import { snowHeight, TREE_BASE } from "../world/World.js";
 
 const FLOOR_Y = 0.85;
 const TOP_Y = 8.16;
-const STAR_Y = TOP_Y + 0.88;
+const STAR_Y = TOP_Y + 1.24;
 const NEEDLE_CANDIDATES = 132000;
 const TRUNK_TOP = TOP_Y + 0.32;
 const UP = new THREE.Vector3(0, 1, 0);
@@ -43,12 +43,12 @@ export function crownRadius(y) {
  * group 0 is the warm enamel core and group 1 the champagne-gold arms.
  */
 function makeFacetedStarGeometry({
-  outer = 0.705,
-  inner = 0.298,
-  innerScale = 0.64,
-  zCenter = 0.36,
-  zInner = 0.19,
-  zRim = 0.018,
+  outer = 0.66,
+  inner = 0.275,
+  innerScale = 0.62,
+  zCenter = 0.155,
+  zInner = 0.075,
+  zRim = 0.007,
 } = {}) {
   const outline = [];
   for (let k = 0; k < 10; k++) {
@@ -101,7 +101,7 @@ function makeStarCoilGeometry() {
     const t = i / 64;
     const angle = t * TAU * 2.55 + 0.3;
     const radius = 0.064 * (1 - 0.32 * t);
-    pts.push(new THREE.Vector3(Math.cos(angle) * radius, -0.75 + t * 0.3, Math.sin(angle) * radius));
+    pts.push(new THREE.Vector3(Math.cos(angle) * radius, -0.97 + t * 0.27, Math.sin(angle) * radius));
   }
   return new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 56, 0.014, 5, false);
 }
@@ -265,7 +265,7 @@ function buildSkeleton(seed) {
         const rr = len * Math.pow(Math.sin(u * Math.PI * 0.5), 0.9);
         pts.push(new THREE.Vector3(base.x + Math.cos(theta) * rr, y0 + up * u - droop * u * u, base.z + Math.sin(theta) * rr));
       }
-      const primary = appendBranch(branches, pts, 0.048 + (1 - t) * 0.015, 0.009, 1, len * 0.42);
+      const primary = appendBranch(branches, pts, 0.048 + (1 - t) * 0.015, 0.009, 1, len * 0.75);
 
       const ns = Math.max(3, Math.round(lerp(5.2, 3.2, t) + (rng() - 0.5) * 1.2));
       for (let k = 0; k < ns; k++) {
@@ -282,7 +282,7 @@ function buildSkeleton(seed) {
         m1.y += 0.018 + rng() * 0.016;
         const m2 = p.clone().lerp(e, 0.76);
         m2.y -= 0.012 + rng() * 0.02;
-        const sideBranch = appendBranch(branches, [p.clone(), m1, m2, e], 0.02, 0.0045, 2, sideLen * 0.92);
+        const sideBranch = appendBranch(branches, [p.clone(), m1, m2, e], 0.02, 0.0045, 2, sideLen * 1.0);
 
         const nt = 2;
         for (let j = 0; j < nt; j++) {
@@ -300,7 +300,7 @@ function buildSkeleton(seed) {
           q2.y -= 0.02 + rng() * 0.02;
           const q3 = ep.p.clone().addScaledVector(twDir, twLen);
           q3.y -= 0.045 + rng() * 0.035;
-          appendBranch(branches, [ep.p.clone(), q2, q3], 0.01, 0.002, 3, twLen * 1.18);
+          appendBranch(branches, [ep.p.clone(), q2, q3], 0.01, 0.002, 3, twLen * 1.22);
         }
       }
     }
@@ -341,7 +341,7 @@ function sampleNeedleData(branches, seed) {
   for (let i = 0; i < NEEDLE_CANDIDATES; i++) {
     const b = branches[pickBranch()];
     const isPrimary = b.level === 1;
-    const u = isPrimary ? 0.2 + 0.8 * Math.sqrt(rng()) : rng();
+    const u = isPrimary ? 0.06 + 0.9 * Math.sqrt(rng()) : rng();
     const { p, tangent } = evalBranch(b, u);
     const ref = Math.abs(tangent.y) > 0.92 ? new THREE.Vector3(1, 0, 0) : UP;
     n1.crossVectors(tangent, ref).normalize();
@@ -353,7 +353,7 @@ function sampleNeedleData(branches, seed) {
     dir.y += 0.04 + rng() * 0.1;
     dir.normalize();
     const len = (b.level === 3 ? 0.12 : 0.14) + rng() * 0.11;
-    const thickness = 0.033 + rng() * 0.018;
+    const thickness = 0.036 + rng() * 0.018;
     dummy.position.copy(p).addScaledVector(perp, 0.008 + rng() * 0.008);
     dummy.quaternion.setFromUnitVectors(UP, dir);
     dummy.scale.set(thickness, len, thickness);
@@ -474,6 +474,9 @@ export class Tree {
     // --- Branch stems, instanced tapered cylinders -------------------------
     const segs = [];
     for (const b of branches) {
+      // The branch lattice is an invisible support for the needle clusters;
+      // only the trunk shows through so no brown spokes break the full crown.
+      if (b.level >= 1) continue;
       for (let i = 1; i < b.pts.length; i++) {
         const p0 = b.pts[i - 1];
         const p1 = b.pts[i];
@@ -483,7 +486,8 @@ export class Tree {
         if (len < 0.0001) continue;
         const q = new THREE.Quaternion().setFromUnitVectors(UP, dir.normalize());
         const r = lerp(b.r0, b.r1, (i - 0.5) / (b.pts.length - 1));
-        const m = new THREE.Matrix4().compose(mid, q, new THREE.Vector3(r, len * 1.04, r));
+        const slim = b.level === 2 ? 0.62 : 1;
+        const m = new THREE.Matrix4().compose(mid, q, new THREE.Vector3(r * slim, len * 1.04, r * slim));
         segs.push(m);
       }
     }
@@ -570,7 +574,7 @@ export class Tree {
         tries++;
       } while (chosen.tangent.y < -0.7 && tries < 8);
       const u = clamp(0.16 + rng() * 0.72, 0, 1);
-      const scaleByLen = clamp(branch.length * 0.4, 0.07, 0.25);
+      const scaleByLen = clamp(branch.length * 0.44, 0.085, 0.3);
       const pos = chosen.p.clone();
       pos.y += 0.035 + branch.r0 * 0.25 + rng() * 0.035;
       const q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(1, 0, 0), chosen.tangent);
@@ -580,9 +584,9 @@ export class Tree {
         rx: (rng() - 0.5) * 0.2,
         ry: e.y + (rng() - 0.5) * 0.35,
         rz: e.z + (rng() - 0.5) * 0.2,
-        sx: scaleByLen * (0.62 + rng() * 0.52),
-        sy: 0.032 + rng() * 0.035 + branch.r0 * 0.16,
-        sz: scaleByLen * (0.38 + rng() * 0.4),
+        sx: scaleByLen * (0.7 + rng() * 0.5),
+        sy: 0.045 + rng() * 0.04 + branch.r0 * 0.2,
+        sz: scaleByLen * (0.45 + rng() * 0.4),
         u,
       });
     }
@@ -597,7 +601,7 @@ export class Tree {
       pearl: { mat: "pearl", colors: [0xf7ead3, 0xf0dcc8, 0xfaf1e2], count: 0 },
       glass: { mat: "glass", colors: [0xd6e8ea, 0xf0dcc9, 0xc2d9e8], count: 0 },
     };
-    const finishNames = ["metal", "metal", "pearl", "pearl", "lacquer", "frost", "glass", "pearl", "metal"];
+    const finishNames = ["metal", "metal", "pearl", "lacquer", "frost", "glass", "metal", "pearl", "lacquer"];
     const groups = { metal: [], lacquer: [], frost: [], pearl: [], glass: [] };
     for (let i = 0; i < 60; i++) {
       const y = 1.13 + (i / 60) * 6.6 + (rng() - 0.5) * 0.16;
@@ -605,7 +609,7 @@ export class Tree {
       const interior = rng() < 0.15 ? 0.72 : 1;
       const radius = (crownRadius(y) * (0.82 + rng() * 0.14) + 0.08) * interior;
       const pos = new THREE.Vector3(Math.sin(theta) * radius, y, Math.cos(theta) * radius);
-      const size = (0.155 + rng() * 0.10) * (0.86 + (1 - y / TOP_Y) * 0.15);
+      const size = (0.103 + rng() * 0.067) * (0.86 + (1 - y / TOP_Y) * 0.15);
       const finish = finishNames[Math.floor(rng() * finishNames.length)];
       const palette = finishes[finish].colors;
       groups[finish].push({ pos, size, color: palette[Math.floor(rng() * palette.length)], rotation: rng() * TAU });
@@ -913,33 +917,39 @@ export class Tree {
     const tints = [];
     const heights = [];
     const palette = [
-      [1.0, 0.6, 0.24],
-      [1.0, 0.73, 0.38],
-      [1.0, 0.44, 0.34],
-      [1.0, 0.68, 0.3],
+      [1.0, 0.55, 0.18],
+      [1.0, 0.64, 0.26],
+      [1.0, 0.48, 0.18],
+      [1.0, 0.72, 0.32],
+      [1.0, 0.86, 0.6],
     ];
     const garlands = [
-      { phase: 0.2, turns: 1.7, count: 66 },
-      { phase: 2.3, turns: 1.7, count: 66 },
-      { phase: 4.4, turns: 1.7, count: 66 },
+      { phase: 0.15, turns: 2.35, count: 120 },
+      { phase: 2.3, turns: 2.35, count: 120 },
+      { phase: 4.45, turns: 2.35, count: 120 },
     ];
+    const garlandRanges = [];
     for (const g of garlands) {
+      const start = positions.length;
       for (let i = 0; i < g.count; i++) {
-        const t = (i + 0.4 + rng() * 0.2) / g.count;
-        const y = 0.98 + t * (TOP_Y - 1.1);
-        const theta = g.phase + t * g.turns * TAU + Math.sin(t * 19.0 + g.phase) * 0.1;
-        const rr = crownRadius(y) * (0.78 + rng() * 0.15) + 0.11 + Math.sin(t * 37.0) * 0.035;
+        // A continuous, evenly spaced spiral that hugs the crown. Smooth
+        // precession gives it a hand-wound feel without breaking into beads.
+        const t = (i + 0.3) / g.count;
+        const y = 0.96 + t * (TOP_Y - 1.12);
+        const theta = g.phase + t * g.turns * TAU + Math.sin(t * 11.0 + g.phase) * 0.025;
+        const rr = crownRadius(y) * 0.97 + 0.15 + Math.sin(t * 43.0 + g.phase) * 0.028;
         positions.push(new THREE.Vector3(Math.sin(theta) * rr, y, Math.cos(theta) * rr));
         phases.push(rng());
         speeds.push(0.55 + rng() * 0.85);
         const tint = palette[Math.floor(rng() * palette.length)];
-        const edge = 0.7 + rng() * 0.28;
+        const edge = 0.78 + rng() * 0.24;
         tints.push(tint[0] * edge, tint[1] * edge, tint[2] * edge);
         heights.push(clamp((y - 0.95) / (TOP_Y - 0.95), 0, 1));
       }
+      garlandRanges.push([start, positions.length]);
     }
     // A few extra practical bulbs tucked at the surface for a less mechanical rhythm.
-    for (let i = 0; i < 20; i++) {
+    for (let i = 0; i < 16; i++) {
       const y = 1.1 + rng() * 6.6;
       const theta = rng() * TAU;
       const rr = crownRadius(y) * (0.9 + rng() * 0.08);
@@ -955,9 +965,10 @@ export class Tree {
     this.bulbCount = count;
     this.lightPhases = phases;
     this.lightHeights = heights;
+    this.garlandRanges = garlandRanges;
 
     const bulbGeo = new THREE.SphereGeometry(1, 9, 6);
-    bulbGeo.scale(0.026, 0.032, 0.026);
+    bulbGeo.scale(0.022, 0.028, 0.022);
     this.bulbGeo = bulbGeo;
     this.bulbMat = new THREE.ShaderMaterial({
       uniforms: {
@@ -974,7 +985,7 @@ export class Tree {
           float wave = smoothstep(aHeight - 0.055, aHeight + 0.025, uReveal);
           float breath = 0.76 + 0.24 * sin(uTime * (1.25 + aSpeed * 1.8) + aPhase * 31.0);
           float subtle = 0.93 + 0.07 * sin(uTime * 5.0 + aPhase * 91.0);
-          vTint = aTint * (0.22 + 1.15 * wave * breath * uPower * subtle);
+          vTint = aTint * (0.24 + 1.34 * wave * breath * uPower * subtle);
           gl_Position = projectionMatrix * viewMatrix * world;
         }
       `,
@@ -982,7 +993,7 @@ export class Tree {
         varying vec3 vTint;
         void main(){
           float glow = max(vTint.r, max(vTint.g, vTint.b));
-          vec3 c = mix(vTint, vec3(1.0, 0.8, 0.52) * glow * 1.02, smoothstep(0.85, 2.8, glow) * 0.15);
+          vec3 c = mix(vTint, vec3(1.0, 0.72, 0.38) * glow * 1.02, smoothstep(0.85, 2.8, glow) * 0.08);
           gl_FragColor = vec4(c, 1.0);
         }
       `,
@@ -1031,10 +1042,10 @@ export class Tree {
           float wave = smoothstep(aHeight - 0.055, aHeight + 0.025, uReveal);
           float breath = 0.72 + 0.28 * sin(uTime * (1.25 + aSpeed * 1.8) + aPhase * 31.0);
           float on = wave * uPower;
-          vTint = aTint * (0.36 + 0.4 * breath * on);
-          vAlpha = on * (0.12 + 0.14 * breath);
+          vTint = aTint * (0.42 + 0.5 * breath * on);
+          vAlpha = on * (0.14 + 0.18 * breath);
           vGlint = step(0.84, fract(aPhase * 13.7));
-          gl_PointSize = clamp((0.22 + aPhase * 0.16) * uDpr * 185.0 / max(1.0, -mv.z), 1.0, 26.0);
+          gl_PointSize = clamp((0.28 + aPhase * 0.18) * uDpr * 185.0 / max(1.0, -mv.z), 1.0, 28.0);
         }
       `,
       fragmentShader: `
@@ -1060,20 +1071,100 @@ export class Tree {
     this.haloPoints.renderOrder = 3;
     this.root.add(this.haloPoints);
 
+    // Fine gold motes drifting immediately around the spiral wire. They use
+    // the same reveal wave as the bulbs and stay tight to the garland, so the
+    // light reads as a living ribbon instead of a string of discrete balls.
+    const motePositions = [];
+    const moteSeeds = [];
+    const moteHeights = [];
+    for (const [start, end] of garlandRanges) {
+      for (let i = start; i < end; i++) {
+        const p = positions[i];
+        for (let k = 0; k < 3; k++) {
+          motePositions.push(p.x, p.y, p.z);
+          moteSeeds.push(rng(), rng(), rng(), rng());
+          moteHeights.push(heights[i]);
+        }
+      }
+    }
+    const moteGeo = new THREE.BufferGeometry();
+    moteGeo.setAttribute("position", new THREE.Float32BufferAttribute(motePositions, 3));
+    moteGeo.setAttribute("aSeed", new THREE.Float32BufferAttribute(moteSeeds, 4));
+    moteGeo.setAttribute("aHeight", new THREE.Float32BufferAttribute(moteHeights, 1));
+    this.garlandMoteTotal = motePositions.length / 3;
+    this.garlandMotes = new THREE.Points(
+      moteGeo,
+      new THREE.ShaderMaterial({
+        uniforms: {
+          uTime: this.uniforms.uTime,
+          uReveal: this.uniforms.uReveal,
+          uPower: this.uniforms.uPower,
+          uDpr: this.uniforms.uDpr,
+        },
+        vertexShader: `
+          attribute vec4 aSeed; attribute float aHeight;
+          uniform float uTime; uniform float uReveal; uniform float uPower; uniform float uDpr;
+          varying vec3 vTint; varying float vAlpha;
+          void main(){
+            vec3 p = position;
+            float t = uTime;
+            float phase = aSeed.x * 6.2831853;
+            float r = 0.025 + aSeed.y * 0.075;
+            p.x += cos(t * (0.32 + aSeed.w * 0.5) + phase) * r;
+            p.z += sin(t * (0.3 + aSeed.w * 0.42) + phase * 1.27) * r;
+            p.y += sin(t * (0.25 + aSeed.w * 0.22) + phase * 0.7) * 0.085 + sin(t * 0.11 + phase) * 0.035;
+            vec4 mv = modelViewMatrix * vec4(p, 1.0);
+            gl_Position = projectionMatrix * mv;
+            float wave = smoothstep(aHeight - 0.055, aHeight + 0.025, uReveal);
+            float tw = 0.5 + 0.5 * sin(t * (0.8 + aSeed.w * 1.4) + phase * 7.0);
+            vAlpha = (0.3 + 0.5 * tw) * wave * uPower;
+            vTint = mix(vec3(1.0, 0.58, 0.2), vec3(1.0, 0.86, 0.56), aSeed.w) * (0.9 + 0.45 * tw);
+            gl_PointSize = clamp((0.075 + 0.075 * aSeed.w) * uDpr * 520.0 / max(1.0, -mv.z), 1.0, 10.0);
+          }
+        `,
+        fragmentShader: `
+          varying vec3 vTint; varying float vAlpha;
+          void main(){
+            vec2 q = gl_PointCoord - 0.5; float d = length(q);
+            if (d > 0.5) discard;
+            float soft = smoothstep(0.5, 0.0, d); soft *= soft;
+            float core = smoothstep(0.18, 0.0, d);
+            float cross = max(0.0, 1.0 - abs(q.x) * 15.0) * max(0.0, 1.0 - abs(q.y) * 2.4) + max(0.0, 1.0 - abs(q.y) * 15.0) * max(0.0, 1.0 - abs(q.x) * 2.4);
+            gl_FragColor = vec4(vTint * (0.72 + core * 0.5), (soft * 0.26 + core * 0.32 + cross * 0.06) * vAlpha);
+          }
+        `,
+        transparent: true,
+        depthWrite: false,
+        depthTest: true,
+        blending: THREE.AdditiveBlending,
+        toneMapped: false,
+      }),
+    );
+    this.garlandMotes.name = "garland-gold-motes";
+    this.garlandMotes.frustumCulled = false;
+    this.garlandMotes.renderOrder = 3;
+    this.root.add(this.garlandMotes);
+
     // Thin warm cable lying on the boughs, a simple instanced line adds realism.
-    const cableMat = new THREE.MeshStandardMaterial({ color: 0x18130d, roughness: 0.9, metalness: 0.1 });
+    const cableMat = new THREE.MeshStandardMaterial({
+      color: 0xd8b06a,
+      roughness: 0.48,
+      metalness: 0.4,
+      emissive: 0xffa94a,
+      emissiveIntensity: 0.55,
+    });
     const cableSegments = [];
-    const cablePts = positions.filter((_, i) => i < garlands.reduce((s, g) => s + g.count, 0));
-    for (let i = 1; i < cablePts.length; i++) {
-      if (i % 66 === 0) continue;
-      const a = cablePts[i - 1];
-      const b = cablePts[i];
-      if (a.distanceTo(b) > 0.75) continue;
-      const mid = a.clone().add(b).multiplyScalar(0.5);
-      const dir = b.clone().sub(a);
-      const len = dir.length();
-      const q = new THREE.Quaternion().setFromUnitVectors(UP, dir.normalize());
-      cableSegments.push(new THREE.Matrix4().compose(mid, q, new THREE.Vector3(0.007, len, 0.007)));
+    for (const [start, end] of garlandRanges) {
+      for (let i = start + 1; i < end; i++) {
+        const a = positions[i - 1];
+        const b = positions[i];
+        if (a.distanceTo(b) > 0.75) continue;
+        const mid = a.clone().add(b).multiplyScalar(0.5);
+        const dir = b.clone().sub(a);
+        const len = dir.length();
+        const q = new THREE.Quaternion().setFromUnitVectors(UP, dir.normalize());
+        cableSegments.push(new THREE.Matrix4().compose(mid, q, new THREE.Vector3(0.0045, len, 0.0045)));
+      }
     }
     this.cableMesh = new THREE.InstancedMesh(new THREE.CylinderGeometry(1, 1, 1, 4, 1, true), cableMat, cableSegments.length);
     cableSegments.forEach((m, i) => this.cableMesh.setMatrixAt(i, m));
@@ -1087,14 +1178,14 @@ export class Tree {
   _buildStar() {
     const starMatOuter = patchTreeMaterial(
       new THREE.MeshPhysicalMaterial({
-        color: 0xe5c27b,
-        metalness: 0.92,
-        roughness: 0.27,
-        clearcoat: 0.3,
-        clearcoatRoughness: 0.22,
-        emissive: 0xd8984a,
-        emissiveIntensity: 0.16,
-        envMapIntensity: 1.3,
+        color: 0xdab66f,
+        metalness: 0.88,
+        roughness: 0.26,
+        clearcoat: 0.2,
+        clearcoatRoughness: 0.24,
+        emissive: 0xc99044,
+        emissiveIntensity: 0.05,
+        envMapIntensity: 1.2,
         side: THREE.DoubleSide,
       }),
       this.uniforms,
@@ -1102,11 +1193,11 @@ export class Tree {
     );
     const starMatInner = patchTreeMaterial(
       new THREE.MeshStandardMaterial({
-        color: 0xffe6b3,
-        metalness: 0.36,
-        roughness: 0.3,
-        emissive: 0xffc36c,
-        emissiveIntensity: 1.55,
+        color: 0xf4dca4,
+        metalness: 0.4,
+        roughness: 0.32,
+        emissive: 0xffbe68,
+        emissiveIntensity: 0.55,
         envMapIntensity: 0.95,
         side: THREE.DoubleSide,
       }),
@@ -1123,7 +1214,7 @@ export class Tree {
     star.add(body);
     const gem = new THREE.Mesh(new THREE.OctahedronGeometry(0.09, 0), starMatInner);
     gem.scale.set(0.82, 1.18, 0.55);
-    gem.position.z = 0.365;
+    gem.position.z = 0.16;
     gem.castShadow = true;
     star.add(gem);
     const coil = new THREE.Mesh(makeStarCoilGeometry(), starMatOuter);
@@ -1134,21 +1225,21 @@ export class Tree {
         map: this.glowTexture,
         color: 0xffd18a,
         transparent: true,
-        opacity: 0.26,
+        opacity: 0.1,
         blending: THREE.AdditiveBlending,
         depthWrite: false,
         depthTest: true,
         toneMapped: false,
       }),
     );
-    halo.scale.set(2.7, 2.7, 1);
+    halo.scale.set(1.3, 1.3, 1);
     star.add(halo);
     this.starHalo = halo;
 
     // A few slow motes and tiny four-ray glints orbit the star. They are few
     // and dim on purpose: the star should feel precious, not surrounded by fog.
     const dustRng = mulberry32(0x57a4d057);
-    const dustCount = 64;
+    const dustCount = 48;
     const dustSeed = new Float32Array(dustCount * 4);
     for (let i = 0; i < dustSeed.length; i++) dustSeed[i] = dustRng();
     const dustGeo = new THREE.BufferGeometry();
@@ -1163,14 +1254,14 @@ export class Tree {
         varying float vAlpha; varying vec3 vTint;
         void main(){
           float t = uTime * (0.035 + 0.055 * aSeed.w) + aSeed.x * 6.2831853;
-          float rad = 0.38 + aSeed.y * 1.1;
-          vec3 p = vec3(cos(t) * rad, (aSeed.z - 0.5) * 1.35 + sin(t * 1.6 + aSeed.x * 9.0) * 0.16, sin(t) * rad * 0.68 - 0.08);
+          float rad = 0.32 + aSeed.y * 0.82;
+          vec3 p = vec3(cos(t) * rad, (aSeed.z - 0.5) * 1.15 + sin(t * 1.6 + aSeed.x * 9.0) * 0.14, sin(t) * rad * 0.68 - 0.04);
           vec4 mv = modelViewMatrix * vec4(p, 1.0);
           gl_Position = projectionMatrix * mv;
           float tw = 0.55 + 0.45 * sin(uTime * (0.65 + aSeed.w * 1.2) + aSeed.y * 43.0);
           vAlpha = (0.3 + 0.34 * tw) * uOpacity;
           vTint = mix(vec3(1.0, 0.55, 0.24), vec3(1.0, 0.86, 0.6), aSeed.x);
-          gl_PointSize = clamp((0.06 + 0.055 * aSeed.w) * uDpr * 540.0 / max(1.0, -mv.z), 1.0, 11.0);
+          gl_PointSize = clamp((0.05 + 0.04 * aSeed.w) * uDpr * 540.0 / max(1.0, -mv.z), 1.0, 9.0);
         }
       `,
       fragmentShader: `
@@ -1198,8 +1289,8 @@ export class Tree {
     star.add(this.starDust);
 
     this.starGroup = star;
-    const light = new THREE.PointLight(0xffcf86, 4.4, 5.2, 2);
-    light.position.set(0, 0.15, 0.25);
+    const light = new THREE.PointLight(0xffcf86, 2.1, 5.2, 2);
+    light.position.set(0, -1.15, 0.2);
     light.castShadow = false;
     star.add(light);
     this.starLight = light;
@@ -1265,9 +1356,10 @@ export class Tree {
     this.needleShadow.count = tier === "high" ? 16000 : tier === "medium" ? 8000 : 0;
     this.needleShadow.castShadow = cast;
     this.needleShadow.visible = cast;
-    this.starLight.intensity = tier === "high" ? 4.4 : tier === "medium" ? 3.7 : 3.0;
-    this.starDust.geometry.setDrawRange(0, tier === "high" ? 64 : tier === "medium" ? 42 : 22);
-    this.starDustMat.uniforms.uOpacity.value = tier === "high" ? 0.72 : tier === "medium" ? 0.6 : 0.44;
+    this.starLight.intensity = tier === "high" ? 2.1 : tier === "medium" ? 1.7 : 1.3;
+    this.starDust.geometry.setDrawRange(0, tier === "high" ? 48 : tier === "medium" ? 30 : 16);
+    this.starDustMat.uniforms.uOpacity.value = tier === "high" ? 0.56 : tier === "medium" ? 0.46 : 0.32;
+    this.garlandMotes.geometry.setDrawRange(0, Math.floor(this.garlandMoteTotal * (tier === "high" ? 1 : tier === "medium" ? 0.66 : 0.32)));
     this.root.userData.tier = tier;
   }
 
@@ -1307,6 +1399,7 @@ export class Tree {
     const bulbsVisible = d < 0.9;
     this.bulbMesh.visible = bulbsVisible;
     this.haloPoints.visible = bulbsVisible;
+    this.garlandMotes.visible = bulbsVisible;
     this.needleShadow.visible = this.tierCfg?.shadowCasters !== false && d < 0.42;
     let reveal = 1.25;
     let power = 1;
@@ -1334,7 +1427,7 @@ export class Tree {
   update(time) {
     this._time = time;
     this.uniforms.uTime.value = time;
-    this.starHalo.material.opacity = 0.24 + Math.sin(time * 1.25) * 0.035;
+    this.starHalo.material.opacity = 0.1 + Math.sin(time * 1.25) * 0.015;
     this.starDustMat.uniforms.uTime.value = time;
   }
 
@@ -1397,6 +1490,9 @@ export class Tree {
       snowflakes: this.snowflakeMesh.count,
       bows: this.bowMeshes.reduce((sum, m) => sum + m.count, 0),
       bulbs: this.bulbCount,
+      garlandStrands: this.garlandRanges?.length || 0,
+      garlandTurnsPerStrand: 2.35,
+      garlandMotes: this.garlandMotes.geometry.drawRange.count,
       garlands: 3,
       bulbBreathing: true,
       pointLights: 1,

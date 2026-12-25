@@ -12,7 +12,7 @@ import { QUALITY } from "../core/quality.js";
  * One HDR beauty pass feeds a restrained post chain:
  *   occlusion -> HDR-threshold bloom -> subtle depth of field -> ACES/output.
  * Bloom is selective by luminance: diffuse snow and paper stay below 1.0,
- * while bulbs, particles, fireworks and star cores are authored in HDR.
+ * while bulbs, particles and star cores are authored in HDR.
  */
 export class RenderPipeline {
   constructor({ canvas, scene, camera, tier = "high", width, height, pixelRatio, onContextLost }) {
@@ -116,10 +116,10 @@ export class RenderPipeline {
     }
 
     if (cfg.bloom) {
-      const bloom = new UnrealBloomPass(new THREE.Vector2(w, h), 0.28, 0.62, this.hdr ? 1.1 : 0.74);
-      bloom.threshold = this.hdr ? 1.1 : 0.74;
-      bloom.strength = cfg.bloomScale < 0.5 ? 0.18 : 0.3;
-      bloom.radius = 0.62;
+      const bloom = new UnrealBloomPass(new THREE.Vector2(w, h), 0.22, 0.48, this.hdr ? 1.16 : 0.76);
+      bloom.threshold = this.hdr ? 1.16 : 0.76;
+      bloom.strength = cfg.bloomScale < 0.5 ? 0.14 : 0.22;
+      bloom.radius = 0.48;
       bloom.enabled = true;
       if (cfg.bloomScale < 1) bloom.setSize(w * cfg.bloomScale, h * cfg.bloomScale);
       composer.addPass(bloom);
