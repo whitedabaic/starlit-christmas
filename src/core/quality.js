@@ -29,7 +29,7 @@ export const QUALITY = {
     dprMobile: 1.5,
     pixelsDesktop: 6_000_000,
     pixelsMobile: 3_000_000,
-    particles: { snow: 3800, dust: 560, magic: 20000, fall: 160 },
+    particles: { snow: 3800, dust: 560, magic: 20000, fall: 160, fireworks: 3600 },
   },
   medium: {
     key: "medium",
@@ -54,7 +54,7 @@ export const QUALITY = {
     dprMobile: 1.25,
     pixelsDesktop: 2_500_000,
     pixelsMobile: 1_800_000,
-    particles: { snow: 2300, dust: 330, magic: 11500, fall: 90 },
+    particles: { snow: 2300, dust: 330, magic: 11500, fall: 90, fireworks: 2300 },
   },
   low: {
     key: "low",
@@ -79,7 +79,7 @@ export const QUALITY = {
     dprMobile: 1,
     pixelsDesktop: 1_200_000,
     pixelsMobile: 800_000,
-    particles: { snow: 850, dust: 180, magic: 6200, fall: 50 },
+    particles: { snow: 850, dust: 180, magic: 6200, fall: 50, fireworks: 1200 },
   },
 };
 

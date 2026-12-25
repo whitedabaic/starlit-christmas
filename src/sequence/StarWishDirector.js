@@ -37,7 +37,7 @@ export class StarWishDirector {
     if (t < 2.4) return { index: 0, key: "awaken", label: "灯亮" };
     if (t < 5.2) return { index: 1, key: "dissolve", label: "化星" };
     if (t < 8.45) return { index: 2, key: "heart", label: "心愿" };
-    if (t < 11.2) return { index: 3, key: "bloom", label: "星辉" };
+    if (t < 11.2) return { index: 3, key: "bloom", label: "焰火" };
     return { index: 4, key: "return", label: "归来" };
   }
 

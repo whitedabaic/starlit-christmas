@@ -72,6 +72,11 @@ async function captureDesktop() {
     await page.waitForTimeout(4300);
     await snap(page, "tree-desktop.jpg");
 
+    await page.evaluate(() => window.__christmas.fireBackground());
+    await page.waitForTimeout(1350);
+    await snap(page, "fireworks-desktop.jpg");
+    await page.waitForTimeout(2400);
+
     const targets = await page.evaluate(() => window.__christmas.getGiftTargets());
     const gift = targets.find((t) => t.frontFacing) || targets.find((t) => t.pickType === "gift");
     if (gift) {

@@ -31,7 +31,7 @@ export class GiftDust {
           if (aAlpha <= 0.001) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); gl_PointSize = 0.0; vAlpha = 0.0; vColor = vec3(0.0); return; }
           vec4 mv = modelViewMatrix * vec4(position, 1.0);
           gl_Position = projectionMatrix * mv;
-          gl_PointSize = clamp(aSize * uDpr * 590.0 / max(1.0, -mv.z), 1.0, 22.0);
+        gl_PointSize = clamp(aSize * uDpr * 1900.0 / max(1.0, -mv.z), 2.0, 38.0);
           vColor = aColor; vAlpha = aAlpha;
         }
       `,
@@ -48,7 +48,7 @@ export class GiftDust {
       `,
       transparent: true,
       depthWrite: false,
-      depthTest: true,
+      depthTest: false,
       blending: THREE.AdditiveBlending,
       toneMapped: false,
       fog: false,
@@ -77,16 +77,16 @@ export class GiftDust {
       this.cursor = (this.cursor + 1) % this.max;
       p.active = true;
       p.age = 0;
-      p.life = 1.8 + rng() * 2.4;
+      p.life = 2.6 + rng() * 2.4;
       p.x = position.x + (rng() - 0.5) * 0.44;
       p.y = position.y + (rng() - 0.5) * 0.1;
       p.z = position.z + (rng() - 0.5) * 0.4;
       const a = rng() * TAU;
       const r = 0.05 + rng() * 0.28;
       p.vx = Math.cos(a) * r;
-      p.vy = 0.35 + rng() * 0.55;
+      p.vy = 0.55 + rng() * 0.6;
       p.vz = Math.sin(a) * r * 0.7 + 0.06;
-      p.size = 0.032 + rng() * 0.055;
+      p.size = 0.055 + rng() * 0.075;
       p.phase = rng() * TAU;
       const kind = rng();
       p.r = 1.0;
@@ -123,11 +123,11 @@ export class GiftDust {
       this.pos[i * 3] = p.x;
       this.pos[i * 3 + 1] = p.y;
       this.pos[i * 3 + 2] = p.z;
-      this.colors[i * 3] = p.r * 1.3;
-      this.colors[i * 3 + 1] = p.g * 1.3;
-      this.colors[i * 3 + 2] = p.b * 1.3;
+      this.colors[i * 3] = p.r * 1.35;
+      this.colors[i * 3 + 1] = p.g * 1.35;
+      this.colors[i * 3 + 2] = p.b * 1.35;
       this.sizes[i] = p.size;
-      this.alphas[i] = fade * (0.65 + 0.35 * Math.sin(p.age * 5.5 + p.phase));
+      this.alphas[i] = fade * (0.82 + 0.18 * Math.sin(p.age * 5.5 + p.phase));
     }
     this.alive = alive;
     this.geometry.attributes.position.needsUpdate = true;

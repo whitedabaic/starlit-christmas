@@ -16,6 +16,7 @@ import { Gifts } from "../gifts/Gifts.js";
 import { Snowfall, Stardust } from "../fx/Atmosphere.js";
 import { StarWish } from "../fx/StarWish.js";
 import { GiftDust } from "../fx/GiftDust.js";
+import { Fireworks } from "../fx/Fireworks.js";
 import { StarWishDirector } from "../sequence/StarWishDirector.js";
 import { OrbitCamera } from "../interaction/OrbitCamera.js";
 import { MusicBox } from "../audio/MusicBox.js";
@@ -152,7 +153,7 @@ export class App {
       hardware: null,
       lastTierChange: null,
     };
-    this.introState = { dim: 0, reveal: 1.25, snow: 0.74, dust: 1, starScale: 1.3 };
+    this.introState = { dim: 0, reveal: 1.25, snow: 0.74, dust: 1, starScale: 1.7 };
     this.introTimeline = null;
     this.cardHideTimer = 0;
     this.introSnapTimer = 0;
@@ -191,6 +192,8 @@ export class App {
     this.stardust = null;
     this.starWish = null;
     this.giftDust = null;
+    this.fireworks = null;
+    this._ambientFireworkTimer = 0;
     this.director = null;
     this.music = new MusicBox();
     this.isMobile = false;
@@ -294,6 +297,7 @@ export class App {
     this.stardust = new Stardust({ scene: this.scene, tier: startTier });
     this.starWish = new StarWish({ scene: this.scene, tree: this.tree, tier: startTier });
     this.giftDust = new GiftDust({ scene: this.scene, tier: startTier });
+    this.fireworks = new Fireworks({ scene: this.scene, tier: startTier });
     this.scene.updateMatrixWorld(true);
     this.director = new StarWishDirector({
       camera: this.camera,
@@ -306,6 +310,9 @@ export class App {
         onStart: ({ reduced }) => this._onMagicStart(reduced),
         onPhase: (index) => {
           this.state.wishPhase = index;
+          if (index === 3 && !this.reduced) {
+            this.fireworks?.backgroundVolley(this.camera, { shots: 3, big: true, delay: 0.15 });
+          }
         },
         onFinish: (info) => this._onMagicFinish(info),
       },
@@ -461,6 +468,7 @@ export class App {
     this.stardust.setPixelRatio(dpr);
     this.starWish.setPixelRatio(dpr);
     this.giftDust.setPixelRatio(dpr);
+    this.fireworks.setPixelRatio(dpr);
   }
 
   _applyTier(tier, { reason = "manual", fps = 0, silent = false } = {}) {
@@ -480,6 +488,7 @@ export class App {
     this.stardust.setTier(tier);
     this.starWish.setTier(tier);
     this.giftDust.setTier(tier);
+    this.fireworks.setTier(tier);
     this._resize();
     this.world.update(0, this._simTime, this.camera, this.state.dpr);
     this.pipeline.renderer.shadowMap.needsUpdate = true;
@@ -625,7 +634,7 @@ export class App {
     tl.to(this.introState, { reveal: 1.25, duration: 2.35, ease: "power2.inOut" }, 0.8);
     tl.to(this.introState, { dust: 1, duration: 1.5, ease: "sine.inOut" }, 0.35);
     tl.to(this.introState, { snow: 0.74, duration: 1.25, ease: "sine.inOut" }, 2.8);
-    tl.to(this.introState, { starScale: 1.3, duration: 1.15, ease: "back.out(1.8)" }, 2.55);
+    tl.to(this.introState, { starScale: 1.7, duration: 1.15, ease: "back.out(1.8)" }, 2.55);
     this._markInteraction();
     this.dom.liveRegion.textContent = "圣诞夜正在亮起。轻触任意处可以跳过开场。";
     return true;
@@ -659,10 +668,10 @@ export class App {
     this._setHeaderInert(false);
     this._setSceneUiInert(false);
     if (skipped) this._clickShieldUntil = performance.now() + 340;
-    this.introState = { dim: 0, reveal: 1.25, snow: 0.74, dust: 1, starScale: 1.3 };
+    this.introState = { dim: 0, reveal: 1.25, snow: 0.74, dust: 1, starScale: 1.7 };
     this.world?.setDim(0);
     this.tree?.setReveal(1.25);
-    this.tree?.starHalo.scale.set(1.3, 1.3, 1);
+    this.tree?.starHalo.scale.set(1.7, 1.7, 1);
     if (this.snowfall) this.snowfall.uniforms.uOpacity.value = 0.74;
     this.stardust?.setPower(1);
     this.pipeline?.setExposure(BASE_EXPOSURE);
@@ -670,6 +679,10 @@ export class App {
     this.dom.liveRegion.textContent = skipped
       ? "已来到圣诞树前。拖动、滚动或左右滑动，可以环顾四周；轻点星星或礼物试试看。"
       : "圣诞夜已亮起。拖动、滚动或左右滑动，可以环顾圣诞树；轻点星星或礼物试试看。";
+    if (!this.reduced && !this.state.isFallback) {
+      this._ambientFireworkTimer = 0;
+      this.fireworks?.backgroundVolley(this.camera, { shots: 3, big: false, delay: 0.4 });
+    }
     return true;
   }
 
@@ -790,6 +803,8 @@ export class App {
     this.state.wishPhase = -1;
     this._hideSkip();
     this._markInteraction();
+    this.fireworks?.clear();
+    this._ambientFireworkTimer = 0;
     this.stardust?.setPower(1);
     if (this.rig) {
       this.rig.autoRotate = false;
@@ -807,6 +822,8 @@ export class App {
     if (performance.now() < this._clickShieldUntil) return false;
     this._closeGift({ immediate: true, silent: true });
     this._markInteraction();
+    this.fireworks?.clear();
+    this._ambientFireworkTimer = 0;
     const compact = !!this.rig?.portrait || Array.from(this.state.name).length > 7;
     const started = this.reduced
       ? this.director.startReduced({ compact })
@@ -839,7 +856,7 @@ export class App {
     if (!this.gifts || !this.giftDust) return;
     this.scene.updateMatrixWorld(true);
     const pos = this.gifts.getGiftWorld(index);
-    this.giftDust.burst(pos, 66);
+    this.giftDust.burst(pos, 150);
   }
 
   _openGift(index) {
@@ -1010,7 +1027,10 @@ export class App {
     if (Math.hypot(event.clientX - this._drag.startX, event.clientY - this._drag.startY) > 5) this._drag.moved = true;
     if (this._drag.moved) {
       const yawStep = -dx * 0.0062;
-      this.rig.orbitBy(yawStep, dy * 0.0027);
+      // Drag upward to raise the camera toward the crown, matching the
+      // arrow-key direction; the old sign inverted the gesture so a quick
+      // upward drag hit the near-level stop and felt like horizontal-only orbit.
+      this.rig.orbitBy(yawStep, -dy * 0.0027);
       const instant = yawStep / (dt / 1000);
       this._drag.velocity = this._drag.velocity * 0.55 + instant * 0.45;
       this._markInteraction();
@@ -1190,6 +1210,8 @@ export class App {
     this.reduced = !!nextReduced;
     this.state.reducedMotion = this.reduced;
     if (this.reduced) {
+      this.fireworks?.clear();
+      this._ambientFireworkTimer = 0;
       if (this.state.introActive) this._finishIntro(true);
       if (this.director?.active) {
         this.director.skip();
@@ -1355,6 +1377,19 @@ export class App {
     this.stardust.update(this._simTime);
     this.starWish.update(this._simTime);
     this.giftDust.update(dt);
+    this.fireworks?.update(dt, this._simTime);
+    if (
+      this.fireworks && !this.reduced && this.state.sceneReady && !this.state.cardOpen &&
+      !this.state.introActive && !this.state.magicActive && !this.state.closing && !this.state.settingsOpen
+    ) {
+      this._ambientFireworkTimer += dt;
+      if (this._ambientFireworkTimer >= 12) {
+        this._ambientFireworkTimer = 0;
+        this.fireworks.backgroundVolley(this.camera, { shots: 2, big: false });
+      }
+    } else {
+      this._ambientFireworkTimer = 0;
+    }
     this.gifts.update(this._simTime, dt);
     if (this.gifts.lidDirty) this.pipeline.renderer.shadowMap.needsUpdate = true;
     const shadowSignature = `${this.tree.solidRoot.visible ? 1 : 0}|${this.tree.needleShadow.visible ? 1 : 0}`;
@@ -1404,6 +1439,11 @@ export class App {
       setMotionMode: (mode) => this._setMotionMode(mode),
       getGiftTargets: () => this.getGiftTargets(),
       getStarScreen: () => this.getStarScreen(),
+      fireBackground: () => {
+        if (!this.fireworks || this.state.isFallback) return false;
+        this.fireworks.backgroundVolley(this.camera, { shots: 2, big: false });
+        return true;
+      },
       getPickAt: (x, y) => this._pickAtScreen(x, y),
       gsapDebug: () => ({
         tickerTime: gsap.ticker.time,
@@ -1519,6 +1559,7 @@ export class App {
       gifts: this.gifts?.getDebugInfo() || null,
       starWish: this.starWish?.getDebugInfo() || null,
       giftDust: this.giftDust?.getDebugInfo() || null,
+      fireworks: this.fireworks?.getDebugInfo() || null,
       magic: this.director?.getDebugInfo() || { active: false, phase: -1, phaseKey: "idle", time: 0, progress: 0 },
       intro: {
         active: s.introActive,

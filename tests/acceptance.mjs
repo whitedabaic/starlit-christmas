@@ -117,12 +117,12 @@ async function desktopFlow() {
       assert.ok(s.tree.branches > 800, `branches=${s.tree.branches}`);
       assert.equal(s.tree.branchLevels, 4);
       assert.ok(s.tree.branchStemSegments > 0 && s.tree.branchStemSegments < 100, "only the trunk is exposed; branch stems are a hidden lattice");
-      assert.equal(s.tree.snowClumps, 460);
+      assert.equal(s.tree.snowClumps, 150);
       assert.equal(s.tree.ornaments, 60);
       assert.ok(s.tree.ornamentInstances >= 50);
       assert.ok(s.tree.crystals >= 10);
-      assert.equal(s.tree.bulbs, 376);
-      assert.equal(s.tree.garlandStrands, 3);
+      assert.equal(s.tree.bulbs, 576);
+      assert.equal(s.tree.garlandStrands, 4);
       assert.ok(s.tree.garlandMotes > 500, "gold motes follow every garland");
       assert.equal(s.tree.translucentFoliage, true);
       assert.equal(s.tree.dissolveShader, true);
@@ -251,6 +251,11 @@ async function desktopFlow() {
       await page.waitForTimeout(350);
       now = await state(page);
       assert.ok(Math.abs(now.angle - beforeWheel) > 0.05, "wheel rotates the view");
+      const beforeLift = now.tilt;
+      await drag(page, 800, 480, 800, 440);
+      await page.waitForTimeout(450);
+      now = await state(page);
+      assert.ok(now.tilt > beforeLift + 0.05, "dragging upward raises the camera, not only yaw");
       await page.waitForTimeout(300);
     });
 
@@ -403,6 +408,20 @@ async function desktopFlow() {
         return !x.giftNoteOpen && x.gifts.lidOpen < 0.2 && x.giftIndexOpen < 0;
       }, null, { timeout: 4000 });
       assert.ok((await state(page)).gifts.lidOpen < 0.2);
+    });
+
+    await step("desktop: 背景烟花自动演出、无按钮、不遮挡树", async () => {
+      assert.equal(await page.locator("#fireworkBtn").count(), 0);
+      assert.equal(await page.locator("#fireworkWish").count(), 0);
+      assert.equal(await page.evaluate(() => window.__christmas.fireBackground()), true);
+      await page.waitForFunction(() => {
+        const f = window.__christmas.getState().fireworks;
+        return f && f.alive + f.scheduled > 0;
+      }, null, { timeout: 2500 });
+      const fw = (await state(page)).fireworks;
+      assert.equal(fw.backgroundOnly, true);
+      assert.ok(fw.backgroundBursts >= 2, "fireworks remain in the distant sky");
+      assert.equal(fw.depthTested, true, "the tree can occlude fireworks from behind");
     });
 
     await step("desktop: 设置面板手动切换高/中/低画质并保持交互状态，动态效果可手动减少", async () => {
