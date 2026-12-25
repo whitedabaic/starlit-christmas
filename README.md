@@ -2,6 +2,8 @@
 
 > 给高咏琪的一张冬夜互动贺卡：一棵用程序化松枝与十万多片针叶长出来的圣诞树，一片会接住月光的雪地，一场把整棵树化作星尘、再聚成爱心的星愿魔法。
 
+**已上线：https://whitedabaic.github.io/starlit-christmas/**
+
 ![星愿之夜 2.0 · 桌面主画面](preview/tree-desktop.jpg)
 
 2.0 是一次渲染架构重构，不是给旧模型加一层玻璃滤镜。`main` 分支完整保留原版，本次工作全部在 `threejs-redesign` 分支上完成（基于上游提交 `15039e6`）。页面仍是纯原生 JavaScript，用 Three.js + Vite + GSAP 构建，没有 React/Vue。
@@ -173,7 +175,13 @@ vite.config.js / vite.offline.config.js
 
 美术静态验收图在 [preview/art/](preview/art/)：无 UI 全场景、树顶星特写、礼物区域、天空与极光，以及正面/侧面/背面/俯视四个角度。
 
-## Cloudflare Pages 部署
+## 在线部署（GitHub Pages）
+
+当前实际发布地址是 **https://whitedabaic.github.io/starlit-christmas/**，使用 GitHub Pages（HTTPS）。源码 `threejs-redesign` 分支已推送到 `origin`；`gh-pages` 分支保存 `pnpm build` 生成的 `dist/` 成品与 `.nojekyll`，GitHub Pages 从该分支根目录直接发布。已用无头 Edge 访问线上 URL：页面标题、贺卡、16 个礼盒、WebGL 场景和背景烟花状态都正常初始化，没有 pageerror。
+
+以后更新时，重新 `pnpm build`，把 `dist/` 里的文件同步到 `gh-pages` 分支再 push 即可。GitHub Pages 不读取 `_headers`，所以当前的 Cloudflare 缓存与 CSP 头只在 Cloudflare 部署时生效；普通页面的相对资源路径已适配 GitHub Pages 子目录。
+
+## Cloudflare Pages 部署（备用）
 
 这是纯静态站点，不需要 Functions 或服务器。仓库已带 `.nvmrc`，Pages 构建环境请选 Node 22（可在环境变量设 `NODE_VERSION=22.13.1`）。
 
@@ -196,7 +204,7 @@ vite.config.js / vite.offline.config.js
 - 远景森林由三层低模雪松环绕并外推到更远的雾带里；镜头转到背面时它们的布局和造型仍是完整的，但不是每棵都用高模针叶。镜头默认给出 360° 都有内容的背景，极光/星空永远低于树的亮度。
 - **N8AO 在 Chromium 的 D3D 编译器下会打印一条 `gradient instruction used in a loop` 的着色器警告**，不是运行错误；验收只要求无真正 console error/pageerror。若在别的浏览器看到它，可忽略。
 - 运行期 `window.__starlitApp` 只在开发/验收时供自动化查询；正式趣味玩法不依赖它。`?quality=low`、`?motion=reduce`、`?fallback=1`、`?seed=` 是验收辅助参数，普通访客不需要使用。
-- 本次没有向 GitHub push，也没有实际创建 Cloudflare 项目；交付的是本地 `threejs-redesign` 分支、提交、可构建产物与部署说明。回退到旧版请切 `main` 分支。
+- 本轮已把 `threejs-redesign` 源码推到 GitHub，并通过 `gh-pages` 分支部署到 GitHub Pages；**尚未创建 Cloudflare Pages 项目**（本机没有可用的 Cloudflare 凭证）。如要上 Cloudflare，可按上面的 Cloudflare Pages 步骤连接本仓库的 `threejs-redesign` 分支。`main` 仍保留原版，回退旧版请切 `main`。
 
 ## 授权
 
