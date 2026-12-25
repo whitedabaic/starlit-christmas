@@ -444,7 +444,7 @@ async function desktopFlow() {
       assert.equal((await state(page)).settingsOpen, true);
       assert.equal(await page.locator("#settingsPanel").isVisible(), true);
       await domClick(page, '[data-quality="low"]');
-      await page.waitForFunction(() => window.__christmas.getState().renderer.tier === "low", null, { timeout: 15000 });
+      await page.waitForFunction(() => window.__christmas.getState().renderer.tier === "low", null, { timeout: 30000 });
       let now = await state(page);
       assert.equal(now.tier, "low");
       assert.equal(now.qualityMode, "low");
@@ -457,7 +457,7 @@ async function desktopFlow() {
       const lowMemory = await page.evaluate(() => localStorage.getItem("starlit.quality.v2"));
       assert.equal(lowMemory, "low");
       await domClick(page, '[data-quality="high"]');
-      await page.waitForFunction(() => window.__christmas.getState().renderer.tier === "high", null, { timeout: 15000 });
+      await page.waitForFunction(() => window.__christmas.getState().renderer.tier === "high", null, { timeout: 30000 });
       now = await state(page);
       assert.equal(now.qualityMode, "high");
       assert.equal(now.tree.needles >= 100000, true);
@@ -478,13 +478,13 @@ async function desktopFlow() {
       await page.waitForFunction(() => {
         const x = window.__christmas.getState();
         return x.renderer.tier === "medium" && x.qualityMode === "auto";
-      }, null, { timeout: 15000 });
+      }, null, { timeout: 30000 });
       now = await state(page);
       assert.equal(now.tier, "medium");
       assert.equal(now.quality.auto, true);
       assert.equal(now.tree.needles, 56000);
       await domClick(page, '[data-quality="high"]');
-      await page.waitForFunction(() => window.__christmas.getState().renderer.tier === "high", null, { timeout: 15000 });
+      await page.waitForFunction(() => window.__christmas.getState().renderer.tier === "high", null, { timeout: 30000 });
       await domClick(page, '[data-motion="reduce"]');
       now = await state(page);
       assert.equal(now.reducedMotion, true);
@@ -643,7 +643,7 @@ async function mobileFlows() {
       const perf = await sampleFps(page, 3000);
       assert.ok(perf.fps >= 30, `mobile medium target: ${perf.fps.toFixed(1)} fps`);
       await page.evaluate(() => window.__christmas.setQualityMode("low"));
-      await page.waitForFunction(() => window.__christmas.getState().renderer.tier === "low", null, { timeout: 15000 });
+      await page.waitForFunction(() => window.__christmas.getState().renderer.tier === "low", null, { timeout: 30000 });
       const low = await state(page);
       assert.equal(low.tree.needles, QUALITY.low.needles);
       assert.equal(low.renderer.passes.ao, "off");

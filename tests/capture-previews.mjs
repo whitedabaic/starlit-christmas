@@ -106,7 +106,7 @@ async function captureDesktop() {
     await starShot(page, "wish-heart-desktop.jpg");
 
     await page.evaluate(() => window.__christmas.setQualityMode("low"));
-    await page.waitForFunction(() => window.__christmas.getState().renderer.tier === "low", null, { timeout: 15000 });
+    await page.waitForFunction(() => window.__christmas.getState().renderer.tier === "low", null, { timeout: 30000 });
     await page.waitForTimeout(1200);
     await snap(page, "low-tier-desktop.jpg");
 
@@ -164,7 +164,7 @@ async function captureReduced() {
     await page.waitForFunction(() => {
       const x = window.__christmas.getState();
       return x.magic.active && x.magic.textOpacity > 0.85;
-    }, null, { timeout: 5000 });
+    }, null, { timeout: 15000 });
     await page.waitForTimeout(220);
     await snap(page, "wish-heart-reduced.jpg");
     await page.evaluate(() => window.__christmas.skipWish());

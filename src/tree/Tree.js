@@ -130,6 +130,28 @@ function makeSnowflakeGeometry(outer = 0.14, inner = 0.052) {
   return geo;
 }
 
+function makeMiniBowGeometry() {
+  const parts = [];
+  const loop = () => {
+    const g = new THREE.TorusGeometry(0.05, 0.027, 6, 10, Math.PI);
+    g.rotateY(Math.PI / 2);
+    return g;
+  };
+  const left = loop();
+  left.translate(-0.052, 0.012, 0);
+  left.rotateZ(0.22);
+  const right = loop();
+  right.translate(0.052, 0.012, 0);
+  right.rotateZ(-0.22);
+  const knot = new THREE.SphereGeometry(0.03, 7, 5);
+  knot.scale(0.85, 0.72, 0.95);
+  knot.translate(0, 0.014, 0);
+  parts.push(left, right, knot);
+  const merged = mergeGeometries(parts, false);
+  for (const g of parts) g.dispose();
+  return merged;
+}
+
 function patchTreeMaterial(material, uniforms, key, { translucent = false } = {}) {
   material.onBeforeCompile = (shader) => {
     shader.uniforms.uDissolve = uniforms.uDissolve;
@@ -817,6 +839,70 @@ export class Tree {
     this.snowflakeCount = snowflakeItems.length;
     this.magicExtras.push(...snowflakeItems.map((g) => ({ x: g.pos.x, y: g.pos.y, z: g.pos.z, weight: 0.018 })));
 
+    // Small silk bows tucked between the baubles — the same velvet/satin
+    // language as the gift ribbons, so the tree reads as one decorated piece.
+    const bowGeo = makeMiniBowGeometry();
+    const bowMats = [
+      patchTreeMaterial(
+        new THREE.MeshPhysicalMaterial({
+          color: 0x8f2532,
+          metalness: 0.1,
+          roughness: 0.42,
+          sheen: 0.62,
+          sheenRoughness: 0.3,
+          envMapIntensity: 0.85,
+          side: THREE.DoubleSide,
+        }),
+        this.uniforms,
+        "bow-velvet",
+      ),
+      patchTreeMaterial(
+        new THREE.MeshPhysicalMaterial({
+          color: 0xe7c47e,
+          metalness: 0.2,
+          roughness: 0.36,
+          sheen: 0.7,
+          sheenRoughness: 0.26,
+          envMapIntensity: 1.0,
+          side: THREE.DoubleSide,
+        }),
+        this.uniforms,
+        "bow-satin",
+      ),
+    ];
+    const bowItems = [];
+    for (let i = 0; i < 8; i++) {
+      const y = 1.5 + (i / 8) * 6.3 + (rng() - 0.5) * 0.2;
+      const theta = i * 2.39996323 + 1.1;
+      const r = crownRadius(y) * (0.9 + rng() * 0.07) + 0.05;
+      bowItems.push({
+        pos: new THREE.Vector3(Math.sin(theta) * r, y, Math.cos(theta) * r),
+        s: 0.42 + rng() * 0.16,
+        rot: rng() * TAU,
+        kind: i % 2,
+      });
+    }
+    this.bowMeshes = bowMats.map((mat, kind) => {
+      const items = bowItems.filter((b) => b.kind === kind);
+      const mesh = new THREE.InstancedMesh(bowGeo, mat, items.length);
+      mesh.name = kind === 0 ? "tree-velvet-bows" : "tree-satin-bows";
+      const d = new THREE.Object3D();
+      items.forEach((it, i) => {
+        d.position.copy(it.pos);
+        d.rotation.set(0, it.rot, 0.05 * Math.sin(i));
+        d.scale.setScalar(it.s);
+        d.updateMatrix();
+        mesh.setMatrixAt(i, d.matrix);
+      });
+      mesh.instanceMatrix.needsUpdate = true;
+      mesh.castShadow = true;
+      mesh.frustumCulled = false;
+      this.solidRoot.add(mesh);
+      return mesh;
+    });
+    this.bowCount = bowItems.length;
+    this.magicExtras.push(...bowItems.map((g) => ({ x: g.pos.x, y: g.pos.y, z: g.pos.z, weight: 0.016 })));
+
     this.ornamentPick = [...this.ornamentPositions, ...this.crystalPositions].map((p) => ({ ...p, y: p.y + 0.0 }));
   }
 
@@ -1163,6 +1249,7 @@ export class Tree {
     this.crystalMeshes[1].visible = !cfg.transmission;
     this.bellMesh.count = Math.max(1, Math.floor(this.bellMesh.instanceMatrix.count * cfg.bells));
     this.snowflakeMesh.count = Math.max(2, Math.floor(this.snowflakeCount * Math.min(1, ornFactor + 0.08)));
+    this.bowMeshes.forEach((m) => (m.count = Math.max(1, Math.floor(m.instanceMatrix.count * Math.min(1, ornFactor + 0.06)))));
     const capFactor = Math.max(ornFactor, 0.5);
     this.capMesh.count = Math.max(1, Math.floor(this.capCount * Math.min(1, capFactor)));
     this.loopMesh.count = this.capMesh.count;
@@ -1308,6 +1395,7 @@ export class Tree {
       crystals: this.crystalMeshes[0].visible ? this.crystalMeshes[0].count : this.crystalMeshes[1].count,
       bells: this.bellMesh.count,
       snowflakes: this.snowflakeMesh.count,
+      bows: this.bowMeshes.reduce((sum, m) => sum + m.count, 0),
       bulbs: this.bulbCount,
       garlands: 3,
       bulbBreathing: true,
