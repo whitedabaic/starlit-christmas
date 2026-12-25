@@ -94,7 +94,7 @@ export function pickStartingTier({ isMobile, hardware }) {
   const software = /swiftshader|llvmpipe|software|basic render/.test(renderer);
   const lowPower = hardware?.deviceMemory && hardware.deviceMemory <= 2;
   if (software || lowPower) return "low";
-  return isMobile ? "low" : "high";
+  return "high";
 }
 
 /**

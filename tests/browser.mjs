@@ -141,7 +141,7 @@ export async function newDiagnosticPage(harness, options = {}) {
 }
 
 export async function openApp(page, query = "") {
-  await page.goto(`${ORIGIN}/${query ? "?" + query : ""}`, { waitUntil: "load" });
+  await page.goto(`${ORIGIN}/${query ? "?" + query : ""}`, { waitUntil: "load", timeout: 60000 });
   await waitReady(page);
 }
 

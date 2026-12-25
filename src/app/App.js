@@ -1382,7 +1382,7 @@ export class App {
       !this.state.introActive && !this.state.magicActive && !this.state.closing && !this.state.settingsOpen
     ) {
       this._ambientFireworkTimer += dt;
-      if (this._ambientFireworkTimer >= 7.5) {
+      if (this._ambientFireworkTimer >= 5.2) {
         this._ambientFireworkTimer = 0;
         this.fireworks.backgroundVolley(this.camera, { shots: 2, big: false });
       }

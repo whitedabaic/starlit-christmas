@@ -34,8 +34,8 @@ export class Fireworks {
     this.cursor = 0;
     this.pending = [];
     this.backgroundBursts = 0;
-    this.burstScale = 1.3;
-    this.burstLifeScale = 1.12;
+    this.burstScale = 1.55;
+    this.burstLifeScale = 1.18;
     this.alive = 0;
     this.rng = mulberry32(0x1f19e5);
     this.basisRight = new THREE.Vector3(1, 0, 0);
@@ -68,7 +68,7 @@ export class Fireworks {
           if (aAlpha <= 0.001) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); gl_PointSize = 0.0; vAlpha = 0.0; vColor = vec3(0.0); return; }
           vec4 mv = modelViewMatrix * vec4(position, 1.0);
           gl_Position = projectionMatrix * mv;
-          gl_PointSize = clamp(aSize * uDpr * 3400.0 / max(1.0, -mv.z), 2.8, 66.0);
+          gl_PointSize = clamp(aSize * uDpr * 3900.0 / max(1.0, -mv.z), 3.2, 80.0);
           vColor = aColor; vAlpha = aAlpha;
         }
       `,

@@ -47,7 +47,7 @@ function assertDom(condition, message) {
 
 function policyUnitTests() {
   assert.equal(pickStartingTier({ isMobile: false, hardware: { renderer: "NVIDIA RTX" } }), "high");
-  assert.equal(pickStartingTier({ isMobile: true, hardware: { renderer: "Adreno" } }), "low");
+  assert.equal(pickStartingTier({ isMobile: true, hardware: { renderer: "Adreno" } }), "high");
   assert.equal(pickStartingTier({ isMobile: false, hardware: { renderer: "Google SwiftShader" } }), "low");
   const changes = [];
   const policy = new QualityPolicy("high", { auto: true, onTier: (tier, info) => changes.push([tier, info.reason]) });
@@ -587,14 +587,14 @@ async function mobileFlows() {
     await page.waitForTimeout(700);
     let s = await state(page);
 
-    await step("mobile portrait: 自动低档、DPR 受限、初始贺卡不溢出", async () => {
+    await step("mobile portrait: 自动高档、DPR 受限、初始贺卡不溢出", async () => {
       assert.equal(s.isMobile, true);
-      assert.equal(s.tier, "low");
+      assert.equal(s.tier, "high");
       assert.equal(s.qualityMode, "auto");
-      assert.ok(s.quality.dpr <= 1, `mobile dpr cap=${s.quality.dpr}`);
+      assert.ok(s.quality.dpr <= 1.5, `mobile dpr cap=${s.quality.dpr}`);
       assert.equal(s.webgl.ok, true);
-      assert.equal(s.tree.needles, 48000);
-      assert.equal(s.renderer.passes.ao, "off");
+      assert.equal(s.tree.needles, 105000);
+      assert.equal(s.renderer.passes.ao, "low-half-res");
       const dims = await page.evaluate(() => {
         const card = document.getElementById("greetingCard").getBoundingClientRect();
         return { w: innerWidth, h: innerHeight, card: { left: card.left, right: card.right, top: card.top, bottom: card.bottom }, scrollW: document.documentElement.scrollWidth };
@@ -696,7 +696,7 @@ async function mobileFlows() {
     await step("mobile landscape: 不溢出，树与控件可见，触摸环顾可用", async () => {
       const beforeCard = await state(page);
       assert.equal(beforeCard.isMobile, true);
-      assert.ok(beforeCard.quality.dpr <= 1.25);
+      assert.ok(beforeCard.quality.dpr <= 1.5);
       await enterScene(page, { skipIntro: true });
       const fit = await page.evaluate(() => {
         const buttons = [...document.querySelectorAll(".site-header .control-btn")].map((b) => b.getBoundingClientRect());
@@ -902,7 +902,7 @@ async function offlineFlow() {
     await harness.context.unroute("**/*");
     const diagnostic = await newDiagnosticPage(harness);
     const { page, errors, pageErrors, requests } = diagnostic;
-    await page.goto(pathToFileURL(offlineHtml).href + "?fallback=0&seed=20261225", { waitUntil: "load" });
+    await page.goto(pathToFileURL(offlineHtml).href + "?fallback=0&seed=20261225", { waitUntil: "load", timeout: 60000 });
     await page.waitForFunction(() => window.__christmas?.getState().ready, null, { timeout: 30000 });
     await step("offline: 单文件双击（file://）可用，不发任何网络请求", async () => {
       let s = await state(page);

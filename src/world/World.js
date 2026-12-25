@@ -341,7 +341,7 @@ export class World {
 
     // Stars on a camera-following sphere. The fixed orientation gives real 360° parallax-free sky.
     const rng = mulberry32(0x57a125);
-    const count = 2200;
+    const count = 3400;
     const pos = [];
     const sizes = [];
     const phases = [];
@@ -352,10 +352,10 @@ export class World {
       const rr = Math.sqrt(Math.max(0, 1 - Math.min(1, y * y)));
       pos.push(Math.cos(phi) * rr * 140, y * 140, Math.sin(phi) * rr * 140);
       const big = Math.pow(rng(), 5.5);
-      sizes.push(0.88 + big * 4.8);
+      sizes.push(1.0 + big * 5.6);
       phases.push(rng());
       const warm = rng() < 0.25;
-      const bright = 0.66 + big * 0.5 + rng() * 0.18;
+      const bright = 0.74 + big * 0.5 + rng() * 0.2;
       tints.push(warm ? 0.95 * bright : 0.72 * bright, warm ? 0.83 * bright : 0.84 * bright, warm ? 0.63 * bright : 1.0 * bright);
     }
     const starGeo = new THREE.BufferGeometry();
@@ -807,7 +807,7 @@ export class World {
       mountains: this.mountains.children.length,
       forestInstances: this.forestMeshes.reduce((sum, mesh) => sum + mesh.count, 0),
       forest: true,
-      stars: 2200,
+      stars: 3400,
       aurora: true,
       moonPool: true,
       environment: "procedural PMREM",
